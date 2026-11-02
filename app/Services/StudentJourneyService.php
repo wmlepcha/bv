@@ -11,7 +11,7 @@ use App\Models\User;
 use Carbon\CarbonInterface;
 
 /**
- * The student's path as seven nodes: Registered, CV, A1, A2, B1, B2, Placed. Each node has its own state because a
+ * The student's path as eight nodes: Registered, CV, A1, A2, B1, B2, Shortlisted, Placed. Each node has its own state because a
  * student can be placed at any level, so Placed is never gated on finishing B2.
  */
 class StudentJourneyService
@@ -39,7 +39,7 @@ class StudentJourneyService
             $stages[] = $this->level($level, $current, $histories->get($level->value), $batch?->name, $batch?->teacher?->name, $batch?->ends_on);
         }
 
-        $stages[] = $this->placed($student, $cv['percent']);
+        array_push($stages, ...$this->placement($student));
 
         $done = collect($stages)->where('status', 'done')->count();
 
@@ -133,12 +133,16 @@ class StudentJourneyService
     }
 
     /**
-     * @return array<string, mixed>
+     * Shortlisted covers the recruiter pipeline (documents, approval, recruiter and interviews) up to the outcome;
+     * Placed is the outcome itself. Both are locked for training-only students.
+     *
+     * @return list<array<string, mixed>>
      */
-    private function placed(User $student, int $profileCompletion): array
+    private function placement(User $student): array
     {
         $profile = $student->studentProfile;
         $hired = $profile?->isHired() ?? false;
+        $locked = ! $hired && ! ($profile?->wantsPlacement() ?? false);
 
         $entries = $profile === null
             ? collect()
@@ -151,32 +155,41 @@ class StudentJourneyService
             ? null
             : ProjectRequirement::query()->whereIn('recruiter_project_candidate_id', $entries->pluck('id'))->max('uploaded_at');
 
-        $steps = [
-            ['label' => 'CV ready', 'date' => $this->day($profile?->cv_completed_at), 'done' => $profileCompletion >= 100],
-            ['label' => 'Shortlisted', 'date' => $this->day($shortlisted), 'done' => $shortlisted !== null],
-            ['label' => 'Documents submitted', 'date' => $this->day($uploaded), 'done' => $uploaded !== null],
-            ['label' => 'Approved by BV', 'date' => $this->day($approved), 'done' => $approved !== null],
-            ['label' => 'Sent to recruiter', 'date' => $this->day($sent), 'done' => $sent !== null],
-            ['label' => 'Placed', 'date' => $this->day($profile?->placed_at), 'done' => $hired],
-        ];
-
-        $locked = ! $hired && ! ($profile?->wantsPlacement() ?? false);
-        $started = collect($steps)->slice(1)->contains(fn (array $step): bool => $step['done']);
-
         return [
-            'key' => 'placed',
-            'label' => 'Placed',
-            'status' => $hired ? 'done' : ($locked ? 'locked' : ($started ? 'current' : 'upcoming')),
-            'date' => $this->day($profile?->placed_at),
-            'date_kind' => $hired ? 'completed' : null,
-            'detail' => match (true) {
-                $hired => 'You have been placed. Congratulations!',
-                $locked => 'Placement is not part of your registration yet. Request placement to unlock these steps.',
-                $started => 'You are here. Your placement is in progress.',
-                default => 'Placement can happen at any level once your CV and documents are ready.',
-            },
-            'notes' => null,
-            'steps' => $steps,
+            [
+                'key' => 'shortlisted',
+                'label' => 'Shortlisted',
+                'status' => $hired ? 'done' : ($locked ? 'locked' : ($shortlisted !== null ? 'current' : 'upcoming')),
+                'date' => $this->day($shortlisted),
+                'date_kind' => $shortlisted === null ? null : ($hired ? 'completed' : 'started'),
+                'detail' => match (true) {
+                    $hired => 'You were shortlisted and went through the recruiter process.',
+                    $locked => 'Placement is not part of your registration yet. Request placement to unlock these steps.',
+                    $shortlisted !== null => 'You are here. You have been shortlisted. Documents, approval and recruiter interviews follow.',
+                    default => 'You can be shortlisted at any level once your CV and documents are ready.',
+                },
+                'notes' => null,
+                'steps' => [
+                    ['label' => 'Shortlisted', 'date' => $this->day($shortlisted), 'done' => $shortlisted !== null],
+                    ['label' => 'Documents submitted', 'date' => $this->day($uploaded), 'done' => $uploaded !== null],
+                    ['label' => 'Approved by BV', 'date' => $this->day($approved), 'done' => $approved !== null],
+                    ['label' => 'Sent to recruiter', 'date' => $this->day($sent), 'done' => $sent !== null],
+                ],
+            ],
+            [
+                'key' => 'placed',
+                'label' => 'Placed',
+                'status' => $hired ? 'done' : ($locked ? 'locked' : 'upcoming'),
+                'date' => $this->day($profile?->placed_at),
+                'date_kind' => $hired ? 'completed' : null,
+                'detail' => match (true) {
+                    $hired => 'You have been placed. Congratulations!',
+                    $locked => 'Placement is not part of your registration yet. Request placement to unlock this step.',
+                    default => 'This is the finish line: a job offer accepted. It can happen at any level.',
+                },
+                'notes' => null,
+                'steps' => [],
+            ],
         ];
     }
 

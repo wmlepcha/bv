@@ -52,7 +52,7 @@ class StudentJourneyTest extends TestCase
     {
         $stages = $this->stages();
 
-        $this->assertSame(['registered', 'cv', 'a1', 'a2', 'b1', 'b2', 'placed'], array_keys($stages));
+        $this->assertSame(['registered', 'cv', 'a1', 'a2', 'b1', 'b2', 'shortlisted', 'placed'], array_keys($stages));
         $this->assertSame('done', $stages['registered']['status']);
         $this->assertSame(['upcoming', 'upcoming', 'upcoming', 'upcoming'], array_column([$stages['a1'], $stages['a2'], $stages['b1'], $stages['b2']], 'status'));
     }
@@ -117,6 +117,7 @@ class StudentJourneyTest extends TestCase
         $stages = $this->stages();
 
         $this->assertSame('done', $stages['placed']['status']);
+        $this->assertSame('done', $stages['shortlisted']['status']);
         $this->assertNotNull($stages['placed']['date']);
         $this->assertSame('current', $stages['a2']['status']);
         $this->assertSame('upcoming', $stages['b1']['status']);
@@ -126,7 +127,10 @@ class StudentJourneyTest extends TestCase
     {
         StudentProfile::factory()->create(['user_id' => $this->student->id]);
 
-        $this->assertSame('locked', $this->stages()['placed']['status']);
+        $stages = $this->stages();
+
+        $this->assertSame('locked', $stages['shortlisted']['status']);
+        $this->assertSame('locked', $stages['placed']['status']);
     }
 
     public function test_placement_steps_carry_their_dates(): void
@@ -140,15 +144,16 @@ class StudentJourneyTest extends TestCase
             'sent_to_recruiter_at' => '2026-10-12 09:00:00',
         ]);
 
-        $placed = $this->stages()['placed'];
-        $steps = collect($placed['steps'])->keyBy('label');
+        $stages = $this->stages();
+        $shortlisted = $stages['shortlisted'];
+        $steps = collect($shortlisted['steps'])->keyBy('label');
 
-        $this->assertSame('current', $placed['status']);
-        $this->assertFalse($steps['CV ready']['done']);
+        $this->assertSame('current', $shortlisted['status']);
+        $this->assertSame('2026-10-01', $shortlisted['date']);
+        $this->assertSame('upcoming', $stages['placed']['status']);
         $this->assertSame('2026-10-01', $steps['Shortlisted']['date']);
         $this->assertSame('2026-10-10', $steps['Approved by BV']['date']);
         $this->assertSame('2026-10-12', $steps['Sent to recruiter']['date']);
-        $this->assertFalse($steps['Placed']['done']);
     }
 
     public function test_placed_at_is_set_when_hired_and_cleared_when_reopened(): void
@@ -170,7 +175,7 @@ class StudentJourneyTest extends TestCase
         $this->actingAs($this->student)->get(route('dashboard'))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->has('journey.stages', 7)
+                ->has('journey.stages', 8)
                 ->where('journey.stages.2.status', 'current'));
     }
 

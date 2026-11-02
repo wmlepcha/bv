@@ -1,5 +1,12 @@
 import { router } from '@inertiajs/react';
-import { Briefcase, Check, ClipboardCheck, FileText, Lock } from 'lucide-react';
+import {
+    Briefcase,
+    Check,
+    ClipboardCheck,
+    FileText,
+    Lock,
+    UserCheck,
+} from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {
@@ -120,6 +127,10 @@ function StageIcon({ stage }: { stage: JourneyStage }) {
         return <FileText className="size-6" />;
     }
 
+    if (stage.key === 'shortlisted') {
+        return <UserCheck className="size-6" />;
+    }
+
     if (stage.key === 'placed') {
         return <Briefcase className="size-6" />;
     }
@@ -207,8 +218,11 @@ export default function JourneyTracker({ journey }: { journey: Journey }) {
                         </div>
                         {(stage.key === 'registered' ||
                             stage.key === 'cv' ||
+                            stage.key === 'shortlisted' ||
                             stage.key === 'placed') && (
-                            <p className="mt-0.5 text-[11px]">{stage.label}</p>
+                            <p className="mt-0.5 text-[10px] tracking-tight">
+                                {stage.label}
+                            </p>
                         )}
                     </li>
                 ))}

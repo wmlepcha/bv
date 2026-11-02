@@ -11,6 +11,7 @@ use App\Models\BatchEnrollment;
 use App\Models\LeaveRequest;
 use App\Models\User;
 use App\Services\AttendanceService;
+use App\Services\AttendanceSummaryService;
 use App\Services\AttendanceTokenService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -25,6 +26,7 @@ class AttendanceController extends Controller
     public function __construct(
         private readonly AttendanceService $attendance,
         private readonly AttendanceTokenService $tokens,
+        private readonly AttendanceSummaryService $summary,
     ) {}
 
     public function index(): Response
@@ -41,6 +43,7 @@ class AttendanceController extends Controller
                 'name' => $batch->name,
                 'level' => $batch->level->value,
                 'students' => BatchEnrollment::query()->where('batch_id', $batch->id)->count(),
+                'monthly' => $this->summary->monthlyForBatch($batch),
                 'open_session_id' => AttendanceSession::query()
                     ->where('batch_id', $batch->id)
                     ->whereNull('closed_at')

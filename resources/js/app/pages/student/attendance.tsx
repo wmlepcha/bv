@@ -15,6 +15,8 @@ import type {StatusMap} from '@app/components/attendance-calendar';
 import AttendanceScanner from '@app/components/attendance-scanner';
 import ConfirmDialog from '@app/components/confirm-dialog';
 import LeaveRequestSheet from '@app/components/leave-request-sheet';
+import { MonthlyList } from '@app/components/monthly-attendance';
+import type { MonthAttendance } from '@app/components/monthly-attendance';
 import PhoneHandoffCard from '@app/components/phone-handoff-card';
 import { PrivateSeoHead } from '@shared/components/seo-head';
 
@@ -117,9 +119,11 @@ function SummaryCard({ summary }: { summary: Summary }) {
 
 export default function Attendance({
     summary,
+    monthly,
     leaves,
 }: {
     summary: Summary;
+    monthly: MonthAttendance[];
     leaves: Leave[];
 }) {
     const isDesktop = useMediaQuery('(min-width: 1024px)');
@@ -193,6 +197,7 @@ export default function Attendance({
                     <div className="flex flex-col gap-6">
                         {isDesktop && <PhoneHandoffCard />}
                         <SummaryCard summary={summary} />
+                        <MonthlyList months={monthly} />
 
                         <section className="flex flex-col gap-3">
                             <div className="flex items-center justify-between gap-3">

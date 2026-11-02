@@ -6,6 +6,8 @@ import { cn } from '@/lib/utils';
 import { index, show, store } from '@/routes/teacher/attendance';
 import LeaveDecisionDialog from '@app/components/leave-decision-dialog';
 import type {LeaveRow} from '@app/components/leave-decision-dialog';
+import { MonthlyBatchTable } from '@app/components/monthly-attendance';
+import type { StudentMonths } from '@app/components/monthly-attendance';
 import { PrivateSeoHead } from '@shared/components/seo-head';
 
 type BatchRow = {
@@ -14,6 +16,7 @@ type BatchRow = {
     level: string;
     students: number;
     open_session_id: number | null;
+    monthly: StudentMonths[];
 };
 
 type RecentSession = {
@@ -130,6 +133,25 @@ export default function AttendanceIndex({
                             </div>
                         ))}
                     </div>
+                )}
+
+                {batches.length > 0 && (
+                    <section className="flex flex-col gap-3">
+                        <h2 className="text-sm font-semibold tracking-wide text-muted-foreground uppercase">
+                            Attendance by month
+                        </h2>
+                        {batches.map((batch) => (
+                            <div
+                                key={batch.id}
+                                className="overflow-hidden rounded-2xl border border-border bg-card"
+                            >
+                                <p className="border-b border-border px-4 py-3 text-sm font-semibold">
+                                    {batch.name}
+                                </p>
+                                <MonthlyBatchTable students={batch.monthly} />
+                            </div>
+                        ))}
+                    </section>
                 )}
 
                 <section className="flex flex-col gap-3">

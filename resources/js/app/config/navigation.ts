@@ -107,6 +107,11 @@ export function getMainNavItems(
                 icon: FolderOpen,
             },
             {
+                title: 'Attendance',
+                href: '/training-manager/attendance',
+                icon: CalendarCheck,
+            },
+            {
                 title: 'Feedback',
                 href: '/training-manager/feedback',
                 icon: MessageSquareText,

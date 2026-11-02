@@ -48,6 +48,7 @@ use App\Http\Controllers\Teacher\ChatController as TeacherChatController;
 use App\Http\Controllers\Teacher\LeaveRequestController as TeacherLeaveRequestController;
 use App\Http\Controllers\Teacher\MaterialController as TeacherMaterialController;
 use App\Http\Controllers\TrainingManager\AssignmentController as TrainingManagerAssignmentController;
+use App\Http\Controllers\TrainingManager\AttendanceController as TrainingManagerAttendanceController;
 use App\Http\Controllers\TrainingManager\BatchController as TrainingManagerBatchController;
 use App\Http\Controllers\TrainingManager\BatchEnrollmentController as TrainingManagerBatchEnrollmentController;
 use App\Http\Controllers\TrainingManager\CourseFeedbackController as TrainingManagerCourseFeedbackController;
@@ -183,7 +184,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     });
 
     Route::middleware(['role:recruiter,admin'])->prefix('recruiter')->name('recruiter.')->group(function () {
-        Route::get('/projects',[RecruiterProjectController::class, 'index'])->name('projects.index');
+        Route::get('/projects', [RecruiterProjectController::class, 'index'])->name('projects.index');
         Route::post('/projects', [RecruiterProjectController::class, 'store'])->name('projects.store');
         Route::get('/projects/{project}', [RecruiterProjectController::class, 'show'])->name('projects.show');
         Route::put('/projects/{project}', [RecruiterProjectController::class, 'update'])->name('projects.update');
@@ -264,6 +265,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::middleware(['role:training_manager'])->prefix('training-manager')->name('training-manager.')->group(function () {
         Route::get('/dashboard', TrainingManagerDashboardController::class)->name('dashboard');
+
+        Route::get('/attendance', [TrainingManagerAttendanceController::class, 'index'])->name('attendance.index');
 
         Route::get('/feedback', [TrainingManagerCourseFeedbackController::class, 'index'])->name('feedback.index');
         Route::get('/feedback/{feedback}', [TrainingManagerCourseFeedbackController::class, 'show'])->name('feedback.show');

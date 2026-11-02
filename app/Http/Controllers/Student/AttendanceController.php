@@ -36,6 +36,7 @@ class AttendanceController extends Controller
 
         return Inertia::render('app/student/attendance', [
             'summary' => $summary->forStudent($student),
+            'monthly' => $summary->monthly($student),
             'leaves' => $leaves,
         ]);
     }

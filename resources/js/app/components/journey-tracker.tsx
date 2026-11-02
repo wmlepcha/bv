@@ -1,4 +1,4 @@
-import { router } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
 import {
     Briefcase,
     Check,
@@ -15,6 +15,7 @@ import {
     TooltipTrigger,
 } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
+import { edit as editCv } from '@/routes/student/cv';
 import { store as requestPlacement } from '@/routes/student/placement-request';
 
 export type JourneyStage = {
@@ -65,6 +66,10 @@ function shortLine(stage: JourneyStage): string {
 
     if (stage.status === 'done') {
         return date ? `Completed ${date}` : 'Completed';
+    }
+
+    if (stage.key === 'cv') {
+        return 'Fill in your CV';
     }
 
     return stage.status === 'locked' ? 'Locked' : 'Coming up';
@@ -241,7 +246,9 @@ export default function JourneyTracker({ journey }: { journey: Journey }) {
                                 'text-muted-foreground',
                         )}
                     >
-                        {STATUS_LABEL[selected.status]}
+                        {selected.key === 'cv' && selected.status === 'upcoming'
+                            ? 'To do'
+                            : STATUS_LABEL[selected.status]}
                         {selectedDate && ` · ${selectedDate}`}
                     </span>
                 </div>
@@ -290,6 +297,14 @@ export default function JourneyTracker({ journey }: { journey: Journey }) {
                             </li>
                         ))}
                     </ul>
+                )}
+
+                {selected.key === 'cv' && selected.status !== 'done' && (
+                    <Button asChild className="mt-4 h-10 rounded-full">
+                        <Link href={editCv()}>
+                            {selected.progress ? 'Continue your CV' : 'Fill in your CV'}
+                        </Link>
+                    </Button>
                 )}
 
                 {selected.status === 'locked' && (

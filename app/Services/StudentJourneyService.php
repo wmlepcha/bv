@@ -92,7 +92,7 @@ class StudentJourneyService
             'detail' => match (true) {
                 $percent >= 100 => 'Your CV is complete.',
                 $percent > 0 => "You are here. Your CV is {$percent}% complete. Finish the sections below in the CV editor.",
-                default => 'Start building your CV in the CV editor. Recruiters see it when you are shortlisted.',
+                default => 'Your CV is empty. Fill in your details in the CV editor; recruiters see it when you are shortlisted.',
             },
             'notes' => null,
             'steps' => array_map(fn (array $section): array => [...$section, 'date' => null], $cv['sections']),

@@ -30,6 +30,7 @@ use Illuminate\Support\Carbon;
  * @property RegistrationPurpose $registration_purpose
  * @property Carbon|null $placement_requested_at
  * @property Carbon|null $placed_at
+ * @property Carbon|null $cv_completed_at
  * @property-read User $user
  */
 class StudentProfile extends Model
@@ -106,6 +107,7 @@ class StudentProfile extends Model
             'registration_purpose' => RegistrationPurpose::class,
             'placement_requested_at' => 'datetime',
             'placed_at' => 'datetime',
+            'cv_completed_at' => 'datetime',
         ];
     }
 

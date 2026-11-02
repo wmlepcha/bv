@@ -11,6 +11,7 @@ use App\Models\RecruiterProjectCandidate;
 use App\Models\StudentLevelHistory;
 use App\Models\StudentProfile;
 use App\Models\User;
+use App\Services\CvCompletionService;
 use App\Services\StudentJourneyService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -32,9 +33,9 @@ class StudentJourneyTest extends TestCase
     /**
      * @return array<string, array<string, mixed>>
      */
-    private function stages(int $completion = 0): array
+    private function stages(): array
     {
-        $stages = app(StudentJourneyService::class)->for($this->student->fresh(), $completion)['stages'];
+        $stages = app(StudentJourneyService::class)->for($this->student->fresh())['stages'];
 
         return collect($stages)->keyBy('key')->all();
     }
@@ -51,7 +52,7 @@ class StudentJourneyTest extends TestCase
     {
         $stages = $this->stages();
 
-        $this->assertSame(['registered', 'a1', 'a2', 'b1', 'b2', 'placed'], array_keys($stages));
+        $this->assertSame(['registered', 'cv', 'a1', 'a2', 'b1', 'b2', 'placed'], array_keys($stages));
         $this->assertSame('done', $stages['registered']['status']);
         $this->assertSame(['upcoming', 'upcoming', 'upcoming', 'upcoming'], array_column([$stages['a1'], $stages['a2'], $stages['b1'], $stages['b2']], 'status'));
     }
@@ -139,11 +140,11 @@ class StudentJourneyTest extends TestCase
             'sent_to_recruiter_at' => '2026-10-12 09:00:00',
         ]);
 
-        $placed = $this->stages(100)['placed'];
+        $placed = $this->stages()['placed'];
         $steps = collect($placed['steps'])->keyBy('label');
 
         $this->assertSame('current', $placed['status']);
-        $this->assertTrue($steps['CV ready']['done']);
+        $this->assertFalse($steps['CV ready']['done']);
         $this->assertSame('2026-10-01', $steps['Shortlisted']['date']);
         $this->assertSame('2026-10-10', $steps['Approved by BV']['date']);
         $this->assertSame('2026-10-12', $steps['Sent to recruiter']['date']);
@@ -169,7 +170,72 @@ class StudentJourneyTest extends TestCase
         $this->actingAs($this->student)->get(route('dashboard'))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->has('journey.stages', 6)
-                ->where('journey.stages.1.status', 'current'));
+                ->has('journey.stages', 7)
+                ->where('journey.stages.2.status', 'current'));
+    }
+
+    private function completeProfile(): StudentProfile
+    {
+        $this->student->forceFill(['first_name' => 'Rap', 'last_name' => 'Gyal'])->save();
+
+        return StudentProfile::factory()->forPlacement()->create([
+            'user_id' => $this->student->id,
+            'date_of_birth' => '2000-01-01',
+            'place_of_birth' => 'Gangtok',
+            'civil_status' => 'Unmarried',
+            'gender' => 'Male',
+            'passport_photo_path' => 'photos/x.jpg',
+            'mobile_whatsapp' => '9800000000',
+            'current_address' => 'Gangtok',
+            'permanent_address' => 'Gangtok',
+            'introduction' => 'Hello',
+            'skills' => ['Nursing'],
+            'vitae_data' => [
+                'is_newbie' => true,
+                'certifications' => [['name' => 'BLS']],
+                'bilingual' => [['language' => 'German'], ['language' => 'English']],
+                'qualifications' => [['title' => 'BSc Nursing']],
+                'trainings' => [['topic' => 'ICU care']],
+            ],
+        ]);
+    }
+
+    public function test_cv_stage_follows_the_cv_editor_sections(): void
+    {
+        $this->assertSame(['upcoming', 0], [$this->stages()['cv']['status'], $this->stages()['cv']['progress']]);
+
+        $this->completeProfile();
+        $cv = $this->stages()['cv'];
+
+        $this->assertSame('done', $cv['status']);
+        $this->assertSame(100, $cv['progress']);
+        $this->assertCount(8, $cv['steps']);
+        $this->assertSame(100, app(CvCompletionService::class)->for($this->student->fresh(), $this->student->fresh()->studentProfile)['percent']);
+    }
+
+    public function test_partly_filled_cv_is_in_progress(): void
+    {
+        StudentProfile::factory()->create(['user_id' => $this->student->id, 'introduction' => 'Hello', 'skills' => ['Nursing']]);
+
+        $cv = $this->stages()['cv'];
+
+        $this->assertSame('current', $cv['status']);
+        $this->assertGreaterThan(0, $cv['progress']);
+        $this->assertLessThan(100, $cv['progress']);
+        $this->assertNull($cv['date']);
+    }
+
+    public function test_cv_completed_at_is_remembered_on_save_and_cleared_when_it_drops(): void
+    {
+        $profile = $this->completeProfile();
+        $service = app(CvCompletionService::class);
+
+        $service->syncCompletedAt($this->student->fresh(), $profile);
+        $this->assertNotNull($profile->fresh()->cv_completed_at);
+        $this->assertSame(today()->toDateString(), $this->stages()['cv']['date']);
+
+        $profile->update(['introduction' => null]);
+        $service->syncCompletedAt($this->student->fresh(), $profile->fresh());
+        $this->assertNull($profile->fresh()->cv_completed_at);
     }
 }

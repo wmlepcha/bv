@@ -11,6 +11,7 @@ use App\Models\StudentProfile;
 use App\Models\User;
 use App\Services\AssignmentService;
 use App\Services\AttendanceSummaryService;
+use App\Services\CvCompletionService;
 use App\Services\StudentJourneyService;
 use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Collection;
@@ -21,6 +22,7 @@ class StudentDashboardPresenter
         private readonly AssignmentService $assignments,
         private readonly AttendanceSummaryService $attendance,
         private readonly StudentJourneyService $journey,
+        private readonly CvCompletionService $cv,
     ) {}
 
     /**
@@ -74,7 +76,7 @@ class StudentDashboardPresenter
             ],
             'attendance' => $this->attendance->forStudent($student),
             'attendance_monthly' => $this->attendance->monthly($student),
-            'journey' => $this->journey->for($student, $this->profileCompletion($student, $student->studentProfile)),
+            'journey' => $this->journey->for($student),
             'recent_assignments' => $this->recentAssignments($visibleAssignments),
             'notifications' => $notifications,
         ];
@@ -91,7 +93,7 @@ class StudentDashboardPresenter
             'student_number' => $student->student_number,
             'headline' => $profile?->headline,
             'photo_url' => self::publicUrl($profile?->passport_photo_path),
-            'completion_percent' => $this->profileCompletion($student, $profile),
+            'completion_percent' => $this->cv->for($student, $profile)['percent'],
         ];
     }
 
@@ -170,25 +172,6 @@ class StudentDashboardPresenter
             })
             ->values()
             ->all();
-    }
-
-    private function profileCompletion(User $user, ?StudentProfile $profile): int
-    {
-        $checks = [
-            filled($user->first_name),
-            filled($user->last_name),
-            filled($profile?->headline),
-            filled($profile?->passport_photo_path),
-            filled($profile?->introduction),
-            filled($profile?->mobile_whatsapp),
-            is_array($profile?->skills) && count($profile->skills) > 0,
-            filled($profile?->current_address),
-        ];
-
-        $total = count($checks);
-        $completed = collect($checks)->filter()->count();
-
-        return $total > 0 ? (int) round(($completed / $total) * 100) : 0;
     }
 
     /**

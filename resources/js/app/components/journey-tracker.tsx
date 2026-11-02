@@ -1,5 +1,5 @@
 import { router } from '@inertiajs/react';
-import { Briefcase, Check, ClipboardCheck, Lock } from 'lucide-react';
+import { Briefcase, Check, ClipboardCheck, FileText, Lock } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {
@@ -16,6 +16,7 @@ export type JourneyStage = {
     status: 'done' | 'current' | 'upcoming' | 'locked';
     date: string | null;
     date_kind: 'completed' | 'started' | null;
+    progress?: number;
     detail: string;
     notes: string | null;
     steps: { label: string; date: string | null; done: boolean }[];
@@ -44,6 +45,10 @@ function formatDate(value: string | null): string | null {
 
 function shortLine(stage: JourneyStage): string {
     const date = formatDate(stage.date);
+
+    if (stage.status === 'current' && stage.progress !== undefined) {
+        return `You are here · ${stage.progress}% complete`;
+    }
 
     if (stage.status === 'current') {
         return date && stage.date_kind === 'started'
@@ -109,6 +114,10 @@ function Node({ stage }: { stage: JourneyStage }) {
 function StageIcon({ stage }: { stage: JourneyStage }) {
     if (stage.key === 'registered') {
         return <ClipboardCheck className="size-6" />;
+    }
+
+    if (stage.key === 'cv') {
+        return <FileText className="size-6" />;
     }
 
     if (stage.key === 'placed') {
@@ -196,7 +205,9 @@ export default function JourneyTracker({ journey }: { journey: Journey }) {
                         >
                             <StageIcon stage={stage} />
                         </div>
-                        {(stage.key === 'registered' || stage.key === 'placed') && (
+                        {(stage.key === 'registered' ||
+                            stage.key === 'cv' ||
+                            stage.key === 'placed') && (
                             <p className="mt-0.5 text-[11px]">{stage.label}</p>
                         )}
                     </li>

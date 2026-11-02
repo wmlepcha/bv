@@ -11,31 +11,35 @@ use App\Models\User;
 use Carbon\CarbonInterface;
 
 /**
- * The student's path as six nodes: Registered, A1, A2, B1, B2, Placed. Each node has its own state because a
+ * The student's path as seven nodes: Registered, CV, A1, A2, B1, B2, Placed. Each node has its own state because a
  * student can be placed at any level, so Placed is never gated on finishing B2.
  */
 class StudentJourneyService
 {
+    public function __construct(private readonly CvCompletionService $cv) {}
+
     /**
      * @return array{
      *     percent: int,
-     *     stages: list<array{key: string, label: string, status: string, date: string|null, date_kind: string|null, detail: string, notes: string|null, steps: list<array{label: string, date: string|null, done: bool}>}>
+     *     stages: list<array{key: string, label: string, status: string, date: string|null, date_kind: string|null, progress?: int, detail: string, notes: string|null, steps: list<array{label: string, date: string|null, done: bool}>}>
      * }
      */
-    public function for(User $student, int $profileCompletion): array
+    public function for(User $student): array
     {
         $enrollment = $student->batchEnrollment()->with('batch.teacher:id,name')->first();
         $batch = $enrollment?->batch;
         $current = $batch?->level;
         $histories = $student->levelHistories()->get()->keyBy(fn (StudentLevelHistory $row): string => $row->level->value);
 
-        $stages = [$this->registered($student, $enrollment?->created_at, $batch?->name)];
+        $cv = $this->cv->for($student, $student->studentProfile);
+
+        $stages = [$this->registered($student, $enrollment?->created_at, $batch?->name), $this->cvStage($student, $cv)];
 
         foreach (CourseLevel::cases() as $level) {
             $stages[] = $this->level($level, $current, $histories->get($level->value), $batch?->name, $batch?->teacher?->name, $batch?->ends_on);
         }
 
-        $stages[] = $this->placed($student, $profileCompletion);
+        $stages[] = $this->placed($student, $cv['percent']);
 
         $done = collect($stages)->where('status', 'done')->count();
 
@@ -64,6 +68,34 @@ class StudentJourneyService
                 ['label' => 'Dashboard activated', 'date' => $this->day($student->dashboard_activated_at), 'done' => $student->dashboard_activated_at !== null],
                 ['label' => $batchName ? "Joined {$batchName}" : 'Join a batch', 'date' => $this->day($joinedBatchAt), 'done' => $joinedBatchAt !== null],
             ],
+        ];
+    }
+
+    /**
+     * The CV is built in the platform's CV editor at any point, so it is its own node, not tied to a level.
+     *
+     * @param  array{percent: int, sections: list<array{label: string, done: bool}>}  $cv
+     * @return array<string, mixed>
+     */
+    private function cvStage(User $student, array $cv): array
+    {
+        $percent = $cv['percent'];
+        $completedAt = $student->studentProfile?->cv_completed_at;
+
+        return [
+            'key' => 'cv',
+            'label' => 'CV',
+            'status' => $percent >= 100 ? 'done' : ($percent > 0 ? 'current' : 'upcoming'),
+            'date' => $percent >= 100 ? $this->day($completedAt) : null,
+            'date_kind' => $percent >= 100 && $completedAt !== null ? 'completed' : null,
+            'progress' => $percent,
+            'detail' => match (true) {
+                $percent >= 100 => 'Your CV is complete.',
+                $percent > 0 => "You are here. Your CV is {$percent}% complete. Finish the sections below in the CV editor.",
+                default => 'Start building your CV in the CV editor. Recruiters see it when you are shortlisted.',
+            },
+            'notes' => null,
+            'steps' => array_map(fn (array $section): array => [...$section, 'date' => null], $cv['sections']),
         ];
     }
 
@@ -120,7 +152,7 @@ class StudentJourneyService
             : ProjectRequirement::query()->whereIn('recruiter_project_candidate_id', $entries->pluck('id'))->max('uploaded_at');
 
         $steps = [
-            ['label' => 'CV ready', 'date' => null, 'done' => $profileCompletion >= 100],
+            ['label' => 'CV ready', 'date' => $this->day($profile?->cv_completed_at), 'done' => $profileCompletion >= 100],
             ['label' => 'Shortlisted', 'date' => $this->day($shortlisted), 'done' => $shortlisted !== null],
             ['label' => 'Documents submitted', 'date' => $this->day($uploaded), 'done' => $uploaded !== null],
             ['label' => 'Approved by BV', 'date' => $this->day($approved), 'done' => $approved !== null],

@@ -8,6 +8,7 @@ use App\Enums\SpecialId;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Student\UpdateStudentCvRequest;
 use App\Models\StudentProfile;
+use App\Services\CvCompletionService;
 use App\Services\CvTranslationService;
 use App\Support\CvProfilePresenter;
 use App\Support\IndianStates;
@@ -46,12 +47,12 @@ class CvController extends Controller
         ]);
     }
 
-    public function update(UpdateStudentCvRequest $request): RedirectResponse
+    public function update(UpdateStudentCvRequest $request, CvCompletionService $completion): RedirectResponse
     {
         $user = $request->user();
         $validated = $request->validated();
 
-        DB::transaction(function () use ($request, $user, $validated): void {
+        DB::transaction(function () use ($request, $user, $validated, $completion): void {
             $profile = StudentProfile::query()->firstOrCreate(['user_id' => $user->id]);
 
             $firstName = trim($validated['first_name']);
@@ -156,6 +157,8 @@ class CvController extends Controller
                 'vitae_data' => $vitae,
                 'cv_translation_cache' => null,
             ])->save();
+
+            $completion->syncCompletedAt($user, $profile);
         });
 
         return redirect()

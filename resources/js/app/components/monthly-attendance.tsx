@@ -39,6 +39,28 @@ function tone(percentage: number | null): string {
     return percentage < LOW_ATTENDANCE ? 'text-amber-600' : 'text-emerald-600';
 }
 
+/** Classes that count toward the percentage: held classes minus approved leave. */
+export function countedClasses(month: MonthAttendance): number {
+    return month.total_sessions - month.excused;
+}
+
+function Pill({ value }: { value: number | null }) {
+    return (
+        <span
+            className={cn(
+                'rounded-full px-3 py-1 text-sm font-semibold tabular-nums',
+                value === null && 'bg-muted text-muted-foreground',
+                value !== null &&
+                    (value < LOW_ATTENDANCE
+                        ? 'bg-amber-500/15 text-amber-700 dark:text-amber-400'
+                        : 'bg-emerald-600/15 text-emerald-700 dark:text-emerald-400'),
+            )}
+        >
+            {value === null ? '–' : `${value}%`}
+        </span>
+    );
+}
+
 export function MonthlyList({
     months,
     bare = false,
@@ -50,56 +72,55 @@ export function MonthlyList({
         return null;
     }
 
+    const attended = months.reduce((sum, month) => sum + month.attended, 0);
+    const counted = months.reduce((sum, month) => sum + countedClasses(month), 0);
+
     return (
         <section
-            className={cn(!bare && 'rounded-2xl border border-border bg-card p-5')}
+            className={cn(
+                'flex flex-col gap-3',
+                !bare && 'rounded-2xl border border-border bg-card p-4',
+            )}
         >
-            <h2 className="text-sm font-semibold">Attendance by month</h2>
-            <ul className="mt-4 flex flex-col gap-4">
-                {months.map((month) => (
-                    <li key={month.index}>
-                        <div className="flex items-baseline justify-between gap-3">
-                            <div>
-                                <span className="text-sm font-medium">
+            <div className="flex items-center justify-between gap-3">
+                <h2 className="text-sm font-semibold">Attendance by month</h2>
+                <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium tabular-nums text-muted-foreground">
+                    {attended}/{counted} classes
+                </span>
+            </div>
+            <ul className="flex flex-col gap-2">
+                {months.map((month) => {
+                    const monthCounted = countedClasses(month);
+
+                    return (
+                        <li
+                            key={month.index}
+                            className="flex items-center justify-between gap-3 rounded-xl border border-border bg-background/60 px-4 py-3"
+                        >
+                            <div className="min-w-0">
+                                <p className="text-sm font-semibold">
                                     {month.label}
-                                </span>
-                                {month.is_current && (
-                                    <span className="ml-2 text-xs text-muted-foreground">
-                                        in progress
-                                    </span>
-                                )}
-                                <p className="text-xs text-muted-foreground">
+                                    {month.is_current && (
+                                        <span className="ml-2 text-xs font-normal text-muted-foreground">
+                                            in progress
+                                        </span>
+                                    )}
+                                </p>
+                                <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
+                                    {monthCounted === 0
+                                        ? 'No classes yet'
+                                        : `${month.attended}/${monthCounted} classes`}
+                                    {month.excused > 0 &&
+                                        ` · ${month.excused} on leave`}
+                                </p>
+                                <p className="text-[11px] text-muted-foreground/80">
                                     {shortRange(month.from, month.to)}
                                 </p>
                             </div>
-                            <span
-                                className={cn(
-                                    'text-lg font-semibold tabular-nums',
-                                    tone(month.percentage),
-                                )}
-                            >
-                                {month.percentage === null
-                                    ? '–'
-                                    : `${month.percentage}%`}
-                            </span>
-                        </div>
-                        <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted">
-                            <div
-                                className={cn(
-                                    'h-full rounded-full',
-                                    (month.percentage ?? 0) < LOW_ATTENDANCE
-                                        ? 'bg-amber-500'
-                                        : 'bg-emerald-600',
-                                )}
-                                style={{ width: `${month.percentage ?? 0}%` }}
-                            />
-                        </div>
-                        <p className="mt-1 text-xs text-muted-foreground">
-                            {month.attended} present · {month.excused} leave ·{' '}
-                            {month.absent} absent
-                        </p>
-                    </li>
-                ))}
+                            <Pill value={month.percentage} />
+                        </li>
+                    );
+                })}
             </ul>
         </section>
     );

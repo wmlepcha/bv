@@ -278,7 +278,7 @@ export default function LibraryIndex({
                 </nav>
 
                 <div className="grid gap-4 lg:grid-cols-[minmax(280px,320px)_1fr]">
-                    <aside className="flex flex-col gap-5 rounded-2xl border border-border/70 bg-card p-5 shadow-[0_12px_40px_-18px_rgba(3,24,53,0.35)]">
+                    <aside className="flex flex-col gap-5 rounded-xl border border-border bg-card p-4 lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:self-start lg:overflow-y-auto">
                         <Form
                             action="/training-manager/library/folders"
                             method="post"
@@ -287,20 +287,13 @@ export default function LibraryIndex({
                         >
                             {({ processing, errors }) => (
                                 <>
-                                    <div className="flex items-center gap-2">
-                                        <span className="flex size-8 items-center justify-center rounded-full bg-primary/10 text-primary">
-                                            <FolderPlus className="size-4" />
-                                        </span>
-                                        <Label
-                                            htmlFor="folder-name"
-                                            className="text-sm font-semibold"
-                                        >
-                                            New{' '}
-                                            {currentFolder
-                                                ? 'subfolder'
-                                                : 'folder'}
-                                        </Label>
-                                    </div>
+                                    <Label
+                                        htmlFor="folder-name"
+                                        className="text-sm font-semibold"
+                                    >
+                                        New{' '}
+                                        {currentFolder ? 'subfolder' : 'folder'}
+                                    </Label>
                                     <input
                                         type="hidden"
                                         name="parent_id"
@@ -311,15 +304,16 @@ export default function LibraryIndex({
                                         name="name"
                                         required
                                         placeholder="Folder name"
-                                        className="h-11 rounded-xl"
+                                        className="h-10"
                                     />
                                     <InputError message={errors.name} />
                                     <Button
                                         type="submit"
-                                        className="h-11 rounded-full"
+                                        className="h-10"
                                         disabled={processing}
                                     >
                                         {processing && <Spinner />}
+                                        <FolderPlus className="size-4" />
                                         Create folder
                                     </Button>
                                 </>
@@ -327,7 +321,7 @@ export default function LibraryIndex({
                         </Form>
 
                         {currentFolder && (
-                            <div className="flex flex-col gap-4 border-t border-border/70 pt-5">
+                            <div className="flex flex-col gap-4 border-t border-border pt-4">
                                 <div className="space-y-3">
                                     <p className="text-sm font-semibold">
                                         Add material
@@ -854,13 +848,14 @@ export default function LibraryIndex({
                                         <h2 className="text-sm font-medium text-muted-foreground">
                                             Folders
                                         </h2>
-                                        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                                        <div className="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(13rem,15rem))]">
                                             {folders.map((folder) => (
                                                 <div
                                                     key={`folder-${folder.id}`}
-                                                    className="space-y-2"
+                                                    className="space-y-1.5"
                                                 >
                                                     <MaterialFolderCard
+                                                        compact
                                                         name={folder.name}
                                                         href={`/training-manager/library?folder=${folder.id}`}
                                                         itemLabel={`${folder.children_count} folders · ${folder.files_count} files`}
@@ -973,6 +968,7 @@ export default function LibraryIndex({
                                                         }
                                                     />
                                                     <AssignmentList
+                                                        hideWhenEmpty
                                                         trainers={
                                                             folder.assigned_trainers
                                                         }
@@ -1190,12 +1186,18 @@ function AssignmentList({
     removingKey,
     itemKeyPrefix,
     onRemove,
+    hideWhenEmpty = false,
 }: {
     trainers: AssignedTrainer[];
     removingKey: string | null;
     itemKeyPrefix: string;
     onRemove: (trainerId: number) => void;
+    hideWhenEmpty?: boolean;
 }) {
+    if (trainers.length === 0 && hideWhenEmpty) {
+        return null;
+    }
+
     if (trainers.length === 0) {
         return <p className="text-xs text-muted-foreground">Not assigned</p>;
     }
@@ -1255,22 +1257,24 @@ function AssignModal({
     const hasAssignments = target.selected.length > 0;
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-            <div className="w-full max-w-md rounded-xl border border-border bg-background p-5 shadow-lg">
-                <h2 className="text-lg font-semibold">
-                    {hasAssignments
-                        ? 'Manage assignments'
-                        : `Assign ${target.name}`}
-                </h2>
-                <p className="mt-1 text-sm text-muted-foreground">
-                    {hasAssignments
-                        ? `Update which trainers can access “${target.name}”. Uncheck all to remove every assignment.`
-                        : `Select trainers who should receive this ${target.type}.`}
-                </p>
+        <Dialog open onOpenChange={(open) => !open && onClose()}>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>
+                        {hasAssignments
+                            ? 'Manage assignments'
+                            : `Assign ${target.name}`}
+                    </DialogTitle>
+                    <DialogDescription>
+                        {hasAssignments
+                            ? `Update which trainers can access “${target.name}”. Uncheck all to remove every assignment.`
+                            : `Select trainers who should receive this ${target.type}.`}
+                    </DialogDescription>
+                </DialogHeader>
                 <Form
                     action={action}
                     method="post"
-                    className="mt-4 flex flex-col gap-4"
+                    className="flex flex-col gap-4"
                     onSuccess={onClose}
                 >
                     {({ processing }) => (
@@ -1304,10 +1308,10 @@ function AssignModal({
                                     ))
                                 )}
                             </div>
-                            <div className="flex justify-end gap-2">
+                            <DialogFooter className="gap-2">
                                 <Button
                                     type="button"
-                                    variant="outline"
+                                    variant="secondary"
                                     onClick={onClose}
                                 >
                                     Cancel
@@ -1316,12 +1320,12 @@ function AssignModal({
                                     {processing && <Spinner />}
                                     Save assignments
                                 </Button>
-                            </div>
+                            </DialogFooter>
                         </>
                     )}
                 </Form>
-            </div>
-        </div>
+            </DialogContent>
+        </Dialog>
     );
 }
 
@@ -1338,15 +1342,17 @@ function RenameModal({
     const field = isFolder ? 'name' : 'display_name';
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-            <div className="w-full max-w-md rounded-xl border border-border bg-background p-5 shadow-lg">
-                <h2 className="text-lg font-semibold">
-                    {isFolder ? 'Rename folder' : 'Rename'}
-                </h2>
+        <Dialog open onOpenChange={(open) => !open && onClose()}>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>
+                        {isFolder ? 'Rename folder' : 'Rename'}
+                    </DialogTitle>
+                </DialogHeader>
                 <Form
                     action={`/training-manager/library/${isFolder ? 'folders' : 'files'}/${target.id}`}
                     method="put"
-                    className="mt-4 flex flex-col gap-4"
+                    className="flex flex-col gap-4"
                     onSuccess={onClose}
                 >
                     {({ processing, errors }) => (
@@ -1365,10 +1371,10 @@ function RenameModal({
                                 />
                                 <InputError message={errors[field]} />
                             </div>
-                            <div className="flex justify-end gap-2">
+                            <DialogFooter className="gap-2">
                                 <Button
                                     type="button"
-                                    variant="outline"
+                                    variant="secondary"
                                     onClick={onClose}
                                 >
                                     Cancel
@@ -1377,12 +1383,12 @@ function RenameModal({
                                     {processing && <Spinner />}
                                     Rename
                                 </Button>
-                            </div>
+                            </DialogFooter>
                         </>
                     )}
                 </Form>
-            </div>
-        </div>
+            </DialogContent>
+        </Dialog>
     );
 }
 

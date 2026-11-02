@@ -59,6 +59,8 @@ type MaterialFolderCardProps = {
     assignees?: Assignee[];
     onShare?: () => void;
     menu?: ReactNode;
+    /** Denser card for management views with many folders. */
+    compact?: boolean;
     className?: string;
 };
 
@@ -84,6 +86,7 @@ export function MaterialFolderCard({
     assignees = [],
     onShare,
     menu,
+    compact = false,
     className,
 }: MaterialFolderCardProps) {
     const colors = folderColor(colorIndex);
@@ -92,7 +95,8 @@ export function MaterialFolderCard({
         <div className={cn('group relative', className)}>
             <div
                 className={cn(
-                    'absolute top-0 left-3 z-10 h-3 w-12 rounded-t-lg sm:w-16',
+                    'absolute top-0 left-3 z-10 rounded-t-lg',
+                    compact ? 'h-2 w-10' : 'h-3 w-12 sm:w-16',
                     colors.tab,
                 )}
                 aria-hidden
@@ -100,7 +104,10 @@ export function MaterialFolderCard({
             <Link
                 href={href}
                 className={cn(
-                    'relative mt-2 flex min-h-[104px] flex-col justify-between rounded-2xl p-3 shadow-sm transition-transform duration-200 sm:min-h-[140px] sm:p-4',
+                    'relative flex flex-col justify-between shadow-sm transition-transform duration-200',
+                    compact
+                        ? 'mt-1.5 min-h-[72px] rounded-xl p-3'
+                        : 'mt-2 min-h-[104px] rounded-2xl p-3 sm:min-h-[140px] sm:p-4',
                     'hover:-translate-y-0.5 hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
                     colors.body,
                     colors.text,
@@ -109,29 +116,56 @@ export function MaterialFolderCard({
                 <div
                     className={cn('pr-2 sm:pr-8', (onShare || menu) && 'pr-16')}
                 >
-                    <p className="line-clamp-2 text-sm leading-snug font-semibold tracking-tight sm:text-base">
+                    <p
+                        title={name}
+                        className={cn(
+                            'leading-snug font-semibold tracking-tight',
+                            compact
+                                ? 'line-clamp-1 text-sm'
+                                : 'line-clamp-2 text-sm sm:text-base',
+                        )}
+                    >
                         {name}
                     </p>
                 </div>
 
-                <div className="mt-3 flex items-end justify-between gap-2 sm:mt-6">
+                <div
+                    className={cn(
+                        'flex items-end justify-between gap-2',
+                        compact ? 'mt-2' : 'mt-3 sm:mt-6',
+                    )}
+                >
                     <div className="flex -space-x-1.5">
                         {assignees.slice(0, 3).map((assignee) => (
                             <span
                                 key={assignee.id}
                                 title={assignee.name}
-                                className="flex size-7 items-center justify-center rounded-full border-2 border-white/70 bg-white/50 text-[10px] font-semibold backdrop-blur-sm"
+                                className={cn(
+                                    'flex items-center justify-center rounded-full border-2 border-white/70 bg-white/50 text-[10px] font-semibold backdrop-blur-sm',
+                                    compact ? 'size-5' : 'size-7',
+                                )}
                             >
                                 {initials(assignee.name)}
                             </span>
                         ))}
                         {assignees.length > 3 && (
-                            <span className="flex size-7 items-center justify-center rounded-full border-2 border-white/70 bg-white/50 text-[10px] font-semibold backdrop-blur-sm">
+                            <span
+                                className={cn(
+                                    'flex items-center justify-center rounded-full border-2 border-white/70 bg-white/50 text-[10px] font-semibold backdrop-blur-sm',
+                                    compact ? 'size-5' : 'size-7',
+                                )}
+                            >
                                 +{assignees.length - 3}
                             </span>
                         )}
                     </div>
-                    <p className={cn('text-xs font-medium', colors.muted)}>
+                    <p
+                        className={cn(
+                            'font-medium',
+                            compact ? 'text-[11px]' : 'text-xs',
+                            colors.muted,
+                        )}
+                    >
                         {itemLabel}
                     </p>
                 </div>
@@ -140,7 +174,9 @@ export function MaterialFolderCard({
             {(onShare || menu) && (
                 <div
                     className={cn(
-                        'absolute top-4 right-2 z-20 flex items-center gap-0.5',
+                        compact
+                            ? 'absolute top-3 right-2 z-20 flex items-center gap-0.5'
+                            : 'absolute top-4 right-2 z-20 flex items-center gap-0.5',
                         colors.text,
                     )}
                     onClick={(event) => event.stopPropagation()}
@@ -151,7 +187,8 @@ export function MaterialFolderCard({
                             type="button"
                             onClick={onShare}
                             className={cn(
-                                'inline-flex size-8 items-center justify-center rounded-full bg-black/10 transition-colors hover:bg-black/20',
+                                'inline-flex items-center justify-center rounded-full bg-black/10 transition-colors hover:bg-black/20',
+                                compact ? 'size-7' : 'size-8',
                                 colors.text,
                             )}
                             aria-label="Share with batches"

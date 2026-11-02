@@ -27,6 +27,8 @@ import {
 } from '@/routes/student/notifications';
 import { index as studyBankIndex } from '@/routes/student/study-bank';
 import { ConfettiBurst } from '@app/components/confetti-burst';
+import JourneyTracker from '@app/components/journey-tracker';
+import type { Journey } from '@app/components/journey-tracker';
 import type { MonthAttendance } from '@app/components/monthly-attendance';
 import { PrivateSeoHead } from '@shared/components/seo-head';
 
@@ -95,6 +97,7 @@ type Props = {
         percentage: number | null;
     };
     attendance_monthly: MonthAttendance[];
+    journey: Journey;
 };
 
 function formatWhen(iso: string | null): string {
@@ -489,6 +492,7 @@ export default function StudentDashboard({
     notifications,
     attendance,
     attendance_monthly,
+    journey,
 }: Props) {
     const getInitials = useInitials();
     const firstName = profile.name.split(' ')[0] ?? profile.name;
@@ -533,6 +537,8 @@ export default function StudentDashboard({
                         Your classes, assignments, and updates in one place.
                     </p>
                 </div>
+
+                <JourneyTracker journey={journey} />
 
                 <div className="-mx-2 flex snap-x snap-mandatory scrollbar-none gap-3 overflow-x-auto px-2 pb-1 lg:mx-0 lg:grid lg:grid-cols-3 lg:gap-4 lg:overflow-visible lg:px-0 lg:pb-0">
                     <InfoCard

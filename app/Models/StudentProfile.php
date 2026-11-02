@@ -29,6 +29,7 @@ use Illuminate\Support\Carbon;
  * @property PlacementStatus $placement_status
  * @property RegistrationPurpose $registration_purpose
  * @property Carbon|null $placement_requested_at
+ * @property Carbon|null $placed_at
  * @property-read User $user
  */
 class StudentProfile extends Model
@@ -104,6 +105,7 @@ class StudentProfile extends Model
             'professions' => 'array',
             'registration_purpose' => RegistrationPurpose::class,
             'placement_requested_at' => 'datetime',
+            'placed_at' => 'datetime',
         ];
     }
 
@@ -229,6 +231,10 @@ class StudentProfile extends Model
         static::saving(function (StudentProfile $profile): void {
             if ($profile->exists && $profile->isDirty('registration_purpose')) {
                 $profile->placement_requested_at = null;
+            }
+
+            if ($profile->isDirty('placement_status') || ! $profile->exists) {
+                $profile->placed_at = $profile->isHired() ? ($profile->placed_at ?? now()) : null;
             }
         });
     }

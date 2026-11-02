@@ -296,6 +296,14 @@ class User extends Authenticatable implements FilamentUser, MustVerifyEmail, Pas
     }
 
     /**
+     * @return HasMany<StudentLevelHistory, $this>
+     */
+    public function levelHistories(): HasMany
+    {
+        return $this->hasMany(StudentLevelHistory::class);
+    }
+
+    /**
      * @return HasOne<BatchEnrollment, $this>
      */
     public function batchEnrollment(): HasOne

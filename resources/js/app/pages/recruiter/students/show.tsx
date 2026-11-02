@@ -8,6 +8,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import { cn } from '@/lib/utils';
 import { index as studentsIndex } from '@/routes/recruiter/students';
+import { update as updateLevel } from '@/routes/teacher/students/levels';
 import AddToProjectMenu from '@app/components/add-to-project-menu';
 import BasicCvProfile from '@app/components/basic-cv-profile';
 import CandidateCareerDetails from '@app/components/candidate-career-details';
@@ -16,6 +17,8 @@ import CandidateLanguageProgress from '@app/components/candidate-language-progre
 import CandidatePersonalDetails from '@app/components/candidate-personal-details';
 import FacultyStudentProfilePanel from '@app/components/faculty-student-profile-panel';
 import FullCvProfile from '@app/components/full-cv-profile';
+import LevelHistoryEditor from '@app/components/level-history-editor';
+import type { LevelHistoryRow } from '@app/components/level-history-editor';
 import type { CvLocale } from '@app/lib/cv-labels';
 import { printCvDocument } from '@app/lib/cv-print';
 import type { CvProfile } from '@app/types/cv';
@@ -53,6 +56,7 @@ type FullProps = {
     profileId: number;
     assignment: Assignment | null;
     language: LanguageProgress;
+    levelHistory: LevelHistoryRow[] | null;
     transferTargets: TransferTarget[];
     canTransfer: boolean;
     shortlistProjects: ShortlistProject[] | null;
@@ -138,6 +142,7 @@ function FullStudent({
     cv,
     profileId,
     language,
+    levelHistory = null,
     transferTargets = [],
     canTransfer = false,
     shortlistProjects = null,
@@ -497,6 +502,27 @@ function FullStudent({
                             language={language}
                             cv={cv}
                         />
+                        {levelHistory && (
+                            <section className="mt-6 rounded-3xl border border-border bg-card/40 p-5 sm:p-6">
+                                <h2 className="text-lg font-semibold tracking-tight">
+                                    Level history
+                                </h2>
+                                <p className="mt-1 mb-4 max-w-xl text-sm text-muted-foreground">
+                                    Record how each level went, including levels
+                                    done before joining BV. The candidate sees
+                                    this on their journey.
+                                </p>
+                                <LevelHistoryEditor
+                                    levels={levelHistory}
+                                    saveUrl={(level) =>
+                                        updateLevel.url({
+                                            studentProfile: profileId,
+                                            level,
+                                        })
+                                    }
+                                />
+                            </section>
+                        )}
                     </div>
                 )}
 

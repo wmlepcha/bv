@@ -1,4 +1,4 @@
-import { router } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
 import { useMemo } from 'react';
 import {
     Select,
@@ -9,6 +9,7 @@ import {
 } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
 import { index } from '@/routes/training-manager/attendance';
+import { levels as studentLevels } from '@/routes/training-manager/students';
 import type { StudentMonths } from '@app/components/monthly-attendance';
 import { PrivateSeoHead } from '@shared/components/seo-head';
 
@@ -24,7 +25,10 @@ type Selected = {
     name: string;
     level: string;
     trainer: string | null;
-    students: (StudentMonths & { overall: number | null })[];
+    students: (StudentMonths & {
+        overall: number | null;
+        profile_id: number | null;
+    })[];
 };
 
 const LOW = 75;
@@ -60,7 +64,17 @@ function StudentRow({ student }: { student: Selected['students'][number] }) {
         <li className="px-4 py-3.5">
             <div className="flex items-baseline justify-between gap-3">
                 <span className="min-w-0 truncate font-medium">
-                    {student.name}
+                    {student.profile_id ? (
+                        <Link
+                            href={studentLevels(student.profile_id)}
+                            className="underline-offset-2 hover:underline"
+                            title="Level history"
+                        >
+                            {student.name}
+                        </Link>
+                    ) : (
+                        student.name
+                    )}
                 </span>
                 <span className="shrink-0 text-sm">
                     <span className="mr-1.5 text-xs text-muted-foreground">
@@ -224,7 +238,8 @@ export default function AttendanceIndex({
                                         Lowest attendance first. Approved leave
                                         isn't counted against a student.
                                         Month 1 starts the day they joined the
-                                        batch.
+                                        batch. Tap a name to record their
+                                        level history.
                                     </p>
                                 </>
                             )}

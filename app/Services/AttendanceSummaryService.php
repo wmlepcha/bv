@@ -92,13 +92,13 @@ class AttendanceSummaryService
     /**
      * One row per student in the batch, each with their monthly breakdown.
      *
-     * @return list<array{student_id: int, name: string, overall: int|null, months: list<array<string, mixed>>}>
+     * @return list<array{student_id: int, profile_id: int|null, name: string, overall: int|null, months: list<array<string, mixed>>}>
      */
     public function monthlyForBatch(Batch $batch): array
     {
         // ponytail: one query set per student; batches are small, bulk-load if rosters grow past ~100.
         return $batch->enrollments()
-            ->with('student:id,name')
+            ->with(['student:id,name', 'student.studentProfile:id,user_id'])
             ->get()
             ->sortBy(fn (BatchEnrollment $enrollment): string => $enrollment->student->name)
             ->map(function (BatchEnrollment $enrollment): array {
@@ -108,6 +108,7 @@ class AttendanceSummaryService
 
                 return [
                     'student_id' => $enrollment->student_id,
+                    'profile_id' => $enrollment->student->studentProfile?->id,
                     'name' => $enrollment->student->name,
                     'overall' => $counted > 0 ? (int) round($attended / $counted * 100) : null,
                     'months' => $months,

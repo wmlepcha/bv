@@ -14,6 +14,12 @@ enum CourseLevel: string
         return $this->value;
     }
 
+    /** Position in the course, A1 first. */
+    public function rank(): int
+    {
+        return (int) array_search($this, self::cases(), true);
+    }
+
     /**
      * @return array<string, string>
      */

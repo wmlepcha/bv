@@ -11,6 +11,7 @@ use App\Models\StudentProfile;
 use App\Models\User;
 use App\Services\BatchTransferService;
 use App\Services\CvTranslationService;
+use App\Services\StudentLevelHistoryService;
 use App\Support\CvProfilePresenter;
 use App\Support\LanguageProgressPresenter;
 use App\Support\RecruiterCandidatePresenter;
@@ -66,6 +67,7 @@ class StudentProfileController extends Controller
         StudentProfile $studentProfile,
         BatchTransferService $transfers,
         LanguageProgressPresenter $progress,
+        StudentLevelHistoryService $levels,
     ): Response {
         /** @var User $viewer */
         $viewer = Auth::user();
@@ -116,6 +118,7 @@ class StudentProfileController extends Controller
             'profileId' => $studentProfile->id,
             'assignment' => $assignment,
             'language' => $progress->present($studentProfile->user),
+            'levelHistory' => $viewer->isTeacher() ? $levels->editorRows($studentProfile->user) : null,
             'transferTargets' => $transferTargets,
             'canTransfer' => $viewer->isTeacher() && $assignment !== null,
             'shortlistProjects' => $viewer->isTeacher() ? null : $this->shortlistProjects($viewer, $studentProfile),

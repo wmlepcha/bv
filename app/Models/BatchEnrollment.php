@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\StudentLevelHistoryService;
 use Database\Factories\BatchEnrollmentFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -22,6 +23,15 @@ class BatchEnrollment extends Model
         'transferred_by',
         'transferred_at',
     ];
+
+    protected static function booted(): void
+    {
+        static::saved(function (BatchEnrollment $enrollment): void {
+            if ($enrollment->wasRecentlyCreated || $enrollment->wasChanged('batch_id')) {
+                app(StudentLevelHistoryService::class)->recordBatchLevel($enrollment);
+            }
+        });
+    }
 
     /**
      * @return array<string, string>

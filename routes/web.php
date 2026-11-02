@@ -47,6 +47,7 @@ use App\Http\Controllers\Teacher\AttendanceController as TeacherAttendanceContro
 use App\Http\Controllers\Teacher\ChatController as TeacherChatController;
 use App\Http\Controllers\Teacher\LeaveRequestController as TeacherLeaveRequestController;
 use App\Http\Controllers\Teacher\MaterialController as TeacherMaterialController;
+use App\Http\Controllers\Teacher\StudentLevelController as TeacherStudentLevelController;
 use App\Http\Controllers\TrainingManager\AssignmentController as TrainingManagerAssignmentController;
 use App\Http\Controllers\TrainingManager\AttendanceController as TrainingManagerAttendanceController;
 use App\Http\Controllers\TrainingManager\BatchController as TrainingManagerBatchController;
@@ -54,6 +55,7 @@ use App\Http\Controllers\TrainingManager\BatchEnrollmentController as TrainingMa
 use App\Http\Controllers\TrainingManager\CourseFeedbackController as TrainingManagerCourseFeedbackController;
 use App\Http\Controllers\TrainingManager\DashboardController as TrainingManagerDashboardController;
 use App\Http\Controllers\TrainingManager\LibraryController as TrainingManagerLibraryController;
+use App\Http\Controllers\TrainingManager\StudentLevelController as TrainingManagerStudentLevelController;
 use App\Http\Controllers\TrainingManager\TrainerController as TrainingManagerTrainerController;
 use App\Models\StudentProfile;
 use Illuminate\Support\Facades\Route;
@@ -235,6 +237,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::put('/attendance/{session}/students/{student}', [TeacherAttendanceController::class, 'update'])->name('attendance.students.update');
         Route::post('/attendance/{session}/close', [TeacherAttendanceController::class, 'close'])->name('attendance.close');
         Route::put('/leave-requests/{leaveRequest}', [TeacherLeaveRequestController::class, 'update'])->name('leave-requests.update');
+        Route::put('/students/{studentProfile}/levels/{level}', [TeacherStudentLevelController::class, 'update'])->name('students.levels.update');
 
         Route::get('/messages', [TeacherChatController::class, 'index'])->name('messages.index');
         Route::post('/messages/{conversation}', [TeacherChatController::class, 'store'])->name('messages.store');
@@ -267,6 +270,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/dashboard', TrainingManagerDashboardController::class)->name('dashboard');
 
         Route::get('/attendance', [TrainingManagerAttendanceController::class, 'index'])->name('attendance.index');
+        Route::get('/students/{studentProfile}/levels', [TrainingManagerStudentLevelController::class, 'show'])->name('students.levels');
+        Route::put('/students/{studentProfile}/levels/{level}', [TrainingManagerStudentLevelController::class, 'update'])->name('students.levels.update');
 
         Route::get('/feedback', [TrainingManagerCourseFeedbackController::class, 'index'])->name('feedback.index');
         Route::get('/feedback/{feedback}', [TrainingManagerCourseFeedbackController::class, 'show'])->name('feedback.show');

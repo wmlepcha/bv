@@ -11,6 +11,7 @@ use App\Models\StudentProfile;
 use App\Models\User;
 use App\Services\AssignmentService;
 use App\Services\AttendanceSummaryService;
+use App\Services\StudentJourneyService;
 use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Collection;
 
@@ -19,6 +20,7 @@ class StudentDashboardPresenter
     public function __construct(
         private readonly AssignmentService $assignments,
         private readonly AttendanceSummaryService $attendance,
+        private readonly StudentJourneyService $journey,
     ) {}
 
     /**
@@ -72,6 +74,7 @@ class StudentDashboardPresenter
             ],
             'attendance' => $this->attendance->forStudent($student),
             'attendance_monthly' => $this->attendance->monthly($student),
+            'journey' => $this->journey->for($student, $this->profileCompletion($student, $student->studentProfile)),
             'recent_assignments' => $this->recentAssignments($visibleAssignments),
             'notifications' => $notifications,
         ];

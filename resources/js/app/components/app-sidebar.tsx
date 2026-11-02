@@ -51,7 +51,7 @@ export function AppSidebar() {
 
     return (
         <Sidebar
-            collapsible="offcanvas"
+            collapsible="icon"
             variant="inset"
             className="border-0 border-r-0 py-3 pr-0 pl-2 shadow-none"
         >
@@ -90,22 +90,22 @@ export function AppSidebar() {
                 </SidebarMenu>
 
                 {!navLocked && (
-                    <div className="pt-1">
+                    <div className="pt-1 group-data-[collapsible=icon]:hidden">
                         <SidebarSearch navItems={mainNavItems} />
                     </div>
                 )}
             </SidebarHeader>
 
-            <SidebarContent className="overflow-visible pr-0 pl-2">
+            <SidebarContent className="overflow-visible pr-0 pl-2 group-data-[collapsible=icon]:overflow-visible">
                 <NavMain items={mainNavItems} locked={navLocked} />
             </SidebarContent>
 
             <SidebarFooter className="gap-3 px-3 pb-4">
-                <div className="flex justify-center px-1">
+                <div className="flex justify-center px-1 group-data-[collapsible=icon]:hidden">
                     <AppearanceToggle variant="onLightRail" />
                 </div>
                 {auth.user && <NavUser />}
-                <p className="px-2 text-center text-xs font-medium tracking-wide text-nav-rail-muted">
+                <p className="px-2 text-center text-xs font-medium tracking-wide text-nav-rail-muted group-data-[collapsible=icon]:hidden">
                     {roleLabel}
                 </p>
             </SidebarFooter>

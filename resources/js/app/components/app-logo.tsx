@@ -12,8 +12,10 @@ export default function AppLogo({ onBrandRail = false }: AppLogoProps) {
     const { logoUrlLight, logoUrlDark } = usePage().props.siteLayout.header;
     const className = cn(
         'h-10 w-full max-w-full object-contain object-left',
-        !onBrandRail &&
-            'group-data-[collapsible=icon]:h-8 group-data-[collapsible=icon]:w-8',
+        // Collapsed rail: keep the logo's natural size and let the button crop it to the mark
+        onBrandRail
+            ? 'group-data-[collapsible=icon]:w-auto group-data-[collapsible=icon]:max-w-none'
+            : 'group-data-[collapsible=icon]:h-8 group-data-[collapsible=icon]:w-8',
     );
 
     if (onBrandRail) {

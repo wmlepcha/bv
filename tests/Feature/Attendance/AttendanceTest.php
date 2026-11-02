@@ -229,7 +229,7 @@ class AttendanceTest extends TestCase
         $profile = StudentProfile::factory()->forPlacement()->create(['user_id' => $this->student->id]);
         $this->actingAs(User::factory()->recruiter()->create())
             ->get(route('recruiter.students.show', $profile))
-            ->assertInertia(fn (Assert $page) => $page->where('language.attendance.percentage', 50)->where('language.attendance.attended', 1));
+            ->assertInertia(fn (Assert $page) => $page->where('language.attendance.percentage', 50)->where('language.attendance.attended', 1)->has('language.attendance.monthly', 1)->where('language.attendance.monthly.0.percentage', 50));
     }
 
     public function test_calendar_days_give_one_status_per_day(): void

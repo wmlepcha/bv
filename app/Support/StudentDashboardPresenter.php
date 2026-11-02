@@ -71,6 +71,7 @@ class StudentDashboardPresenter
                 'unread_notifications' => $student->unreadNotifications()->count(),
             ],
             'attendance' => $this->attendance->forStudent($student),
+            'attendance_monthly' => $this->attendance->monthly($student),
             'recent_assignments' => $this->recentAssignments($visibleAssignments),
             'notifications' => $notifications,
         ];

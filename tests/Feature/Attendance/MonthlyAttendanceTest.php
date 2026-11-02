@@ -109,8 +109,20 @@ class MonthlyAttendanceTest extends TestCase
                 ->where('batches.0.monthly.0.months.0.percentage', 100));
     }
 
-    public function test_training_manager_sees_every_active_batch_and_other_roles_cannot(): void
+    public function test_student_dashboard_receives_the_monthly_breakdown(): void
     {
+        $this->addSession(35, AttendanceStatus::Present);
+
+        $this->actingAs($this->student)->get(route('dashboard'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('attendance_monthly', 2)
+                ->where('attendance_monthly.0.percentage', 100));
+    }
+
+    public function test_training_manager_picks_a_batch_and_other_roles_cannot(): void
+    {
+        $this->addSession(35, AttendanceStatus::Present);
         $otherBatch = Batch::factory()->create(['is_active' => true]);
         $manager = User::factory()->trainingManager()->create();
 
@@ -119,7 +131,12 @@ class MonthlyAttendanceTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->component('app/training-manager/attendance/index')
                 ->has('batches', 2)
-                ->where('batches', fn ($batches) => collect($batches)->pluck('id')->contains($otherBatch->id)));
+                ->where('selected.id', $this->batch->id)
+                ->where('selected.students.0.overall', 100)
+                ->where('selected.students.0.months.0.percentage', 100));
+
+        $this->actingAs($manager)->get(route('training-manager.attendance.index', ['batch' => $otherBatch->id]))
+            ->assertInertia(fn (Assert $page) => $page->where('selected.id', $otherBatch->id)->has('selected.students', 0));
 
         $this->actingAs($this->teacher)->get(route('training-manager.attendance.index'))->assertForbidden();
         $this->actingAs($this->student)->get(route('training-manager.attendance.index'))->assertForbidden();

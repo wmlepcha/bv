@@ -1,3 +1,5 @@
+import type { MonthAttendance } from '@app/components/monthly-attendance';
+
 export type CandidateCard = {
     id: number;
     name: string;
@@ -51,6 +53,7 @@ export type LanguageProgress = {
         absent: number;
         percentage: number | null;
         recent: { date: string; status: 'present' | 'excused' | 'absent' }[];
+        monthly: MonthAttendance[];
     };
     self_assessment: {
         level: string;

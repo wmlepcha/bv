@@ -1,6 +1,7 @@
 import { User } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
+import { MonthlyList } from '@app/components/monthly-attendance';
 import type { CvProfile } from '@app/types/cv';
 import type { LanguageProgress } from '@app/types/recruiter';
 
@@ -363,6 +364,7 @@ export default function CandidateLanguageProgress({
                                 />
                             ))}
                         </ul>
+                        <MonthlyList months={language.attendance.monthly} bare />
                     </div>
                 )}
             </Card>

@@ -182,6 +182,12 @@ export default function Attendance({
                                 Scan attendance QR
                             </Button>
                         )}
+                        {!isDesktop && (
+                            <>
+                                <SummaryCard summary={summary} />
+                                <MonthlyList months={monthly} />
+                            </>
+                        )}
                         <WeekStrip
                             selected={selected}
                             onSelect={setSelected}
@@ -196,8 +202,12 @@ export default function Attendance({
 
                     <div className="flex flex-col gap-6">
                         {isDesktop && <PhoneHandoffCard />}
-                        <SummaryCard summary={summary} />
-                        <MonthlyList months={monthly} />
+                        {isDesktop && (
+                            <>
+                                <SummaryCard summary={summary} />
+                                <MonthlyList months={monthly} />
+                            </>
+                        )}
 
                         <section className="flex flex-col gap-3">
                             <div className="flex items-center justify-between gap-3">

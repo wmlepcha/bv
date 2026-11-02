@@ -39,13 +39,21 @@ function tone(percentage: number | null): string {
     return percentage < LOW_ATTENDANCE ? 'text-amber-600' : 'text-emerald-600';
 }
 
-export function MonthlyList({ months }: { months: MonthAttendance[] }) {
+export function MonthlyList({
+    months,
+    bare = false,
+}: {
+    months: MonthAttendance[];
+    bare?: boolean;
+}) {
     if (months.length === 0) {
         return null;
     }
 
     return (
-        <section className="rounded-2xl border border-border bg-card p-5">
+        <section
+            className={cn(!bare && 'rounded-2xl border border-border bg-card p-5')}
+        >
             <h2 className="text-sm font-semibold">Attendance by month</h2>
             <ul className="mt-4 flex flex-col gap-4">
                 {months.map((month) => (

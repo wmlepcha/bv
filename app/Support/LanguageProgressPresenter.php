@@ -56,7 +56,7 @@ class LanguageProgressPresenter
                 'average_percent' => $maxTotal > 0 ? (int) round($graded->sum('score') / $maxTotal * 100) : null,
                 'items' => $items->all(),
             ],
-            'attendance' => $this->attendance->forStudent($student),
+            'attendance' => [...$this->attendance->forStudent($student), 'monthly' => $this->attendance->monthly($student)],
             'self_assessment' => $this->selfAssessment($student),
             'study_bank_saved' => LearningItem::query()->where('user_id', $student->id)->count(),
         ];

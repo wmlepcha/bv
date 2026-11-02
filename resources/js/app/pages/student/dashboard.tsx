@@ -2,6 +2,7 @@ import { Link, router } from '@inertiajs/react';
 import {
     Bell,
     BookOpen,
+    CalendarCheck,
     CalendarRange,
     ClipboardList,
     FolderOpen,
@@ -26,6 +27,7 @@ import {
 } from '@/routes/student/notifications';
 import { index as studyBankIndex } from '@/routes/student/study-bank';
 import { ConfettiBurst } from '@app/components/confetti-burst';
+import type { MonthAttendance } from '@app/components/monthly-attendance';
 import { PrivateSeoHead } from '@shared/components/seo-head';
 
 type StudentNotification = {
@@ -92,6 +94,7 @@ type Props = {
         total_sessions: number;
         percentage: number | null;
     };
+    attendance_monthly: MonthAttendance[];
 };
 
 function formatWhen(iso: string | null): string {
@@ -485,6 +488,7 @@ export default function StudentDashboard({
     recent_assignments,
     notifications,
     attendance,
+    attendance_monthly,
 }: Props) {
     const getInitials = useInitials();
     const firstName = profile.name.split(' ')[0] ?? profile.name;
@@ -759,6 +763,63 @@ export default function StudentDashboard({
                                 you are placed in a batch.
                             </p>
                         )}
+                    </InfoCard>
+
+                    <InfoCard
+                        title="Attendance"
+                        icon={CalendarCheck}
+                        className="lg:hidden"
+                        body="bg-gradient-to-br from-emerald-700 to-emerald-900"
+                    >
+                        {attendance.total_sessions === 0 ? (
+                            <p className="text-sm text-white/85">
+                                No classes recorded yet. Your attendance will
+                                appear here after your first class.
+                            </p>
+                        ) : (
+                            <>
+                                <p className="text-3xl font-bold tabular-nums">
+                                    {attendance.percentage === null
+                                        ? '–'
+                                        : `${attendance.percentage}%`}
+                                    <span className="ml-2 text-sm font-normal text-white/75">
+                                        overall
+                                    </span>
+                                </p>
+                                <ul className="mt-3 flex flex-col gap-2">
+                                    {attendance_monthly.slice(-3).map((month) => (
+                                        <li key={month.index}>
+                                            <div className="flex justify-between text-xs">
+                                                <span>
+                                                    {month.label}
+                                                    {month.is_current &&
+                                                        ' · now'}
+                                                </span>
+                                                <span className="font-semibold tabular-nums">
+                                                    {month.percentage === null
+                                                        ? '–'
+                                                        : `${month.percentage}%`}
+                                                </span>
+                                            </div>
+                                            <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-white/20">
+                                                <div
+                                                    className="h-full rounded-full bg-white"
+                                                    style={{
+                                                        width: `${month.percentage ?? 0}%`,
+                                                    }}
+                                                />
+                                            </div>
+                                        </li>
+                                    ))}
+                                </ul>
+                            </>
+                        )}
+                        <Link
+                            href={attendanceIndex()}
+                            className="mt-auto pt-3 text-xs font-semibold underline underline-offset-2"
+                        >
+                            View details
+                        </Link>
                     </InfoCard>
                 </div>
 

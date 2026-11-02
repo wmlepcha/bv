@@ -120,7 +120,9 @@ export default function LibraryIndex({
         selected: number[];
     } | null>(null);
     const [shareTarget, setShareTarget] = useState<ShareTarget | null>(null);
-    const [renameFile, setRenameFile] = useState<FileRow | null>(null);
+    const [renameTarget, setRenameTarget] = useState<RenameTarget | null>(
+        null,
+    );
     const [relocateTarget, setRelocateTarget] = useState<RelocateTarget | null>(
         null,
     );
@@ -896,6 +898,20 @@ export default function LibraryIndex({
                                                                 <DropdownMenuContent align="end">
                                                                     <DropdownMenuItem
                                                                         onSelect={() =>
+                                                                            setRenameTarget(
+                                                                                {
+                                                                                    type: 'folder',
+                                                                                    id: folder.id,
+                                                                                    name: folder.name,
+                                                                                },
+                                                                            )
+                                                                        }
+                                                                    >
+                                                                        Rename
+                                                                        folder
+                                                                    </DropdownMenuItem>
+                                                                    <DropdownMenuItem
+                                                                        onSelect={() =>
                                                                             setAssignTarget(
                                                                                 {
                                                                                     type: 'folder',
@@ -1023,7 +1039,11 @@ export default function LibraryIndex({
                                                                 : null
                                                         }
                                                         onRename={() =>
-                                                            setRenameFile(file)
+                                                            setRenameTarget({
+                                                                type: 'file',
+                                                                id: file.id,
+                                                                name: file.display_name,
+                                                            })
                                                         }
                                                         onMove={() =>
                                                             setRelocateTarget({
@@ -1113,10 +1133,11 @@ export default function LibraryIndex({
                 onClose={() => setRelocateTarget(null)}
             />
 
-            {renameFile && (
+            {renameTarget && (
                 <RenameModal
-                    file={renameFile}
-                    onClose={() => setRenameFile(null)}
+                    key={`${renameTarget.type}-${renameTarget.id}`}
+                    target={renameTarget}
+                    onClose={() => setRenameTarget(null)}
                 />
             )}
 
@@ -1304,19 +1325,26 @@ function AssignModal({
     );
 }
 
+type RenameTarget = { type: 'folder' | 'file'; id: number; name: string };
+
 function RenameModal({
-    file,
+    target,
     onClose,
 }: {
-    file: FileRow;
+    target: RenameTarget;
     onClose: () => void;
 }) {
+    const isFolder = target.type === 'folder';
+    const field = isFolder ? 'name' : 'display_name';
+
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
             <div className="w-full max-w-md rounded-xl border border-border bg-background p-5 shadow-lg">
-                <h2 className="text-lg font-semibold">Rename</h2>
+                <h2 className="text-lg font-semibold">
+                    {isFolder ? 'Rename folder' : 'Rename'}
+                </h2>
                 <Form
-                    action={`/training-manager/library/files/${file.id}`}
+                    action={`/training-manager/library/${isFolder ? 'folders' : 'files'}/${target.id}`}
                     method="put"
                     className="mt-4 flex flex-col gap-4"
                     onSuccess={onClose}
@@ -1324,16 +1352,18 @@ function RenameModal({
                     {({ processing, errors }) => (
                         <>
                             <div className="grid gap-2">
-                                <Label htmlFor="display_name">
-                                    Display name
+                                <Label htmlFor={field}>
+                                    {isFolder ? 'Folder name' : 'Display name'}
                                 </Label>
                                 <Input
-                                    id="display_name"
-                                    name="display_name"
+                                    id={field}
+                                    name={field}
                                     required
-                                    defaultValue={file.display_name}
+                                    maxLength={255}
+                                    autoFocus
+                                    defaultValue={target.name}
                                 />
-                                <InputError message={errors.display_name} />
+                                <InputError message={errors[field]} />
                             </div>
                             <div className="flex justify-end gap-2">
                                 <Button

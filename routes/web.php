@@ -319,6 +319,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
         Route::get('/library', [TrainingManagerLibraryController::class, 'index'])->name('library.index');
         Route::post('/library/folders', [TrainingManagerLibraryController::class, 'storeFolder'])->name('library.folders.store');
+        Route::put('/library/folders/{folder}', [TrainingManagerLibraryController::class, 'renameFolder'])->name('library.folders.rename');
         Route::delete('/library/folders/{folder}', [TrainingManagerLibraryController::class, 'destroyFolder'])->name('library.folders.destroy');
         Route::post('/library/folders/{folder}/move', [TrainingManagerLibraryController::class, 'moveFolder'])->name('library.folders.move');
         Route::post('/library/folders/{folder}/copy', [TrainingManagerLibraryController::class, 'copyFolder'])->name('library.folders.copy');

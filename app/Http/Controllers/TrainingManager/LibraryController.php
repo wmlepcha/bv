@@ -9,6 +9,7 @@ use App\Http\Requests\TrainingManager\AssignMaterialRequest;
 use App\Http\Requests\TrainingManager\RelocateMaterialFileRequest;
 use App\Http\Requests\TrainingManager\RelocateMaterialFolderRequest;
 use App\Http\Requests\TrainingManager\RenameMaterialFileRequest;
+use App\Http\Requests\TrainingManager\RenameMaterialFolderRequest;
 use App\Http\Requests\TrainingManager\StoreMaterialFileRequest;
 use App\Http\Requests\TrainingManager\StoreMaterialFolderRequest;
 use App\Http\Requests\TrainingManager\StoreMaterialLinkRequest;
@@ -205,6 +206,15 @@ class LibraryController extends Controller
         return redirect()
             ->route('training-manager.library.index', ['folder' => $folder->id])
             ->with('success', 'Website link added.');
+    }
+
+    public function renameFolder(RenameMaterialFolderRequest $request, MaterialFolder $folder): RedirectResponse
+    {
+        $this->library->renameFolder($folder, $request->validated('name'));
+
+        return redirect()
+            ->route('training-manager.library.index', array_filter(['folder' => $folder->parent_id]))
+            ->with('success', 'Folder renamed.');
     }
 
     public function renameFile(RenameMaterialFileRequest $request, MaterialFile $file): RedirectResponse

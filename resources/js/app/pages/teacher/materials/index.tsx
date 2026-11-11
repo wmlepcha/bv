@@ -2,11 +2,8 @@ import { usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import { MaterialFileCard } from '@app/components/material-file-card';
 import { MaterialFolderCard } from '@app/components/material-folder-card';
-import {
-    ShareToBatchesModal
-    
-} from '@app/components/share-to-batches-modal';
-import type {ShareBatchOption} from '@app/components/share-to-batches-modal';
+import { ShareToBatchesModal } from '@app/components/share-to-batches-modal';
+import type { ShareBatchOption } from '@app/components/share-to-batches-modal';
 import { PrivateSeoHead } from '@shared/components/seo-head';
 
 type MaterialFolder = {
@@ -45,10 +42,7 @@ type ShareTarget = {
     selected: number[];
 };
 
-export default function TeacherMaterialsIndex({
-    materials,
-    batches,
-}: Props) {
+export default function TeacherMaterialsIndex({ materials, batches }: Props) {
     const { flash } = usePage().props as {
         flash?: { success?: string; error?: string };
     };
@@ -83,10 +77,6 @@ export default function TeacherMaterialsIndex({
                     )}
                 </div>
 
-                <nav className="flex flex-wrap items-center gap-2 text-sm">
-                    <span className="text-foreground">Root</span>
-                </nav>
-
                 {isEmpty ? (
                     <div className="rounded-xl border border-dashed border-border p-10 text-center text-sm text-muted-foreground">
                         No materials have been assigned to you yet.
@@ -95,16 +85,17 @@ export default function TeacherMaterialsIndex({
                     <div className="space-y-8">
                         {materials.folders.length > 0 && (
                             <section className="space-y-3">
-                                <h2 className="text-sm font-medium text-muted-foreground">
+                                <h2 className="px-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
                                     Folders
                                 </h2>
-                                <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
                                     {materials.folders.map((folder) => (
                                         <MaterialFolderCard
                                             key={`folder-${folder.id}`}
                                             name={folder.name}
                                             href={`/teacher/materials/folders/${folder.id}`}
                                             itemLabel="Folder"
+                                            compact
                                             colorIndex={folder.id}
                                             onShare={() =>
                                                 setShareTarget({
@@ -124,9 +115,13 @@ export default function TeacherMaterialsIndex({
 
                         {materials.files.length > 0 && (
                             <section className="space-y-3">
-                                <h2 className="text-sm font-semibold tracking-tight">
-                                    Materials
+                                <h2 className="px-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                                    Files &amp; links
                                 </h2>
+                                <p className="px-1 text-xs text-muted-foreground">
+                                    Tap the play or open icon to preview. Use
+                                    the share icon to give your batches access.
+                                </p>
                                 <div className="rounded-2xl border border-border/60 bg-muted/20 p-2 sm:p-3">
                                     {materials.files.map((file) => (
                                         <MaterialFileCard

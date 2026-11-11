@@ -11,7 +11,7 @@ export function AboutHeroSection({ title, className }: AboutHeroSectionProps) {
     return (
         <section
             className={cn(
-                'relative flex flex-col justify-start px-4 pb-8 pt-[calc(var(--marketing-header-height,5.5rem)+0.75rem)] sm:px-6 sm:pb-12 lg:min-h-[60vh] lg:justify-end lg:pb-20 lg:pt-32 xl:min-h-0 xl:justify-start xl:pb-12',
+                'relative flex flex-col justify-start px-4 pb-8 pt-[calc(var(--marketing-header-height,5.5rem)+0.75rem)] sm:px-6 sm:pb-4 lg:pb-8 lg:pt-32 xl:pb-12',
                 className,
             )}
         >

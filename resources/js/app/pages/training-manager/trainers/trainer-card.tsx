@@ -25,6 +25,8 @@ export type TrainerCardData = {
     photo_url: string | null;
     batches_count: number;
     students_count: number;
+    active_batches_count: number;
+    active_students_count: number;
     assignments_count: number;
     batches: TrainerBatchSummary[];
 };

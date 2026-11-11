@@ -54,7 +54,7 @@ export function HeroSection({ hero }: HeroSectionProps) {
                 className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_right,color-mix(in_oklch,var(--foreground)_4%,transparent)_1px,transparent_1px),linear-gradient(to_bottom,color-mix(in_oklch,var(--foreground)_4%,transparent)_1px,transparent_1px)] bg-[size:4rem_4rem] [mask-image:radial-gradient(ellipse_at_center,black_30%,transparent_80%)]"
             />
 
-            <section className="relative flex min-h-screen flex-col px-4 pt-28 pb-10 sm:px-6 lg:pt-32">
+            <section className="relative flex min-h-screen flex-col px-4 pt-[calc(var(--marketing-header-height,5.5rem)+1.5rem)] pb-10 sm:px-6 lg:pt-32">
                 <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col justify-center gap-14 lg:gap-20 2xl:max-w-[90rem]">
                     <div className="grid items-center gap-12 lg:grid-cols-2 lg:gap-16 xl:gap-24">
                         <div>

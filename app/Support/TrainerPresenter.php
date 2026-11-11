@@ -25,6 +25,8 @@ class TrainerPresenter
             'photo_url' => self::photoUrl($trainer->avatar_path),
             'batches_count' => $trainer->teaching_batches_count ?? 0,
             'students_count' => (int) ($trainer->students_count ?? 0),
+            'active_batches_count' => (int) ($trainer->active_batches_count ?? 0),
+            'active_students_count' => (int) ($trainer->active_students_count ?? 0),
             'assignments_count' => $trainer->created_assignments_count ?? 0,
             'batches' => $trainer->relationLoaded('teachingBatches')
                 ? $trainer->teachingBatches

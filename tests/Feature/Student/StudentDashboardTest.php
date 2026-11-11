@@ -106,9 +106,9 @@ class StudentDashboardTest extends TestCase
 
     public function test_non_student_still_sees_generic_dashboard(): void
     {
-        $teacher = User::factory()->teacher()->create();
+        $manager = User::factory()->trainingManager()->create();
 
-        $this->actingAs($teacher)
+        $this->actingAs($manager)
             ->get(route('dashboard'))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page->component('app/dashboard'));

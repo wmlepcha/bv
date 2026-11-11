@@ -158,6 +158,7 @@ export function CinematicHeader() {
                         <PartnerLogos
                             partners={partners}
                             partnerLabel={partnerLabel}
+                            labelClassName="hidden xl:block"
                         />
                     </div>
 
@@ -201,7 +202,7 @@ export function CinematicHeader() {
                 <div className="-mt-0.5 flex items-center justify-between gap-3 lg:hidden">
                     <PartnerLogos
                         logoClassName="h-6 sm:h-7"
-                        labelClassName="max-w-[9.5rem] text-left text-[10px] leading-tight text-foreground/80 sm:max-w-[11rem] sm:text-xs"
+                        labelClassName="max-w-[9.5rem] text-left sm:text-right text-[10px] leading-tight text-foreground/80 sm:max-w-[11rem] sm:text-xs"
                         className="justify-start gap-2 sm:gap-3"
                         partners={partners}
                         partnerLabel={partnerLabel}

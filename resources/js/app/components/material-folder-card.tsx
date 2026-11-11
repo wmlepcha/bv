@@ -114,14 +114,18 @@ export function MaterialFolderCard({
                 )}
             >
                 <div
-                    className={cn('pr-2 sm:pr-8', (onShare || menu) && 'pr-16')}
+                    className={cn(
+                        'pr-2 sm:pr-8',
+                        (onShare || menu) &&
+                            (compact && !menu ? 'pr-9' : 'pr-16'),
+                    )}
                 >
                     <p
                         title={name}
                         className={cn(
                             'leading-snug font-semibold tracking-tight',
                             compact
-                                ? 'line-clamp-1 text-sm'
+                                ? 'line-clamp-2 text-sm'
                                 : 'line-clamp-2 text-sm sm:text-base',
                         )}
                     >

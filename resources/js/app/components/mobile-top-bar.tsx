@@ -1,8 +1,11 @@
 import { Link, usePage } from '@inertiajs/react';
 import { Bell, CalendarCheck, ChevronLeft, MessageCircle } from 'lucide-react';
+import { cn } from '@/lib/utils';
 import { dashboard } from '@/routes';
 import { index as attendanceIndex } from '@/routes/student/attendance';
 import { index as notificationsIndex } from '@/routes/student/notifications';
+import { index as teacherAttendanceIndex } from '@/routes/teacher/attendance';
+import { index as teacherMessagesIndex } from '@/routes/teacher/messages';
 import type { Auth } from '@/types/auth';
 import AppLogo from '@app/components/app-logo';
 import { MobileUserMenu } from '@app/components/mobile-user-menu';
@@ -28,6 +31,7 @@ export function MobileTopBar({
         unread_messages_count: number;
     }>().props;
     const isStudent = auth.user?.role === 'student';
+    const isTeacher = auth.user?.role === 'teacher';
     const { url } = usePage();
     const path = url.split('?')[0];
     // Pages reached from elsewhere (settings, a test) get a back arrow instead of the logo.
@@ -101,6 +105,41 @@ export function MobileTopBar({
                                 </span>
                             )}
                         </button>
+                    )}
+                    {isTeacher && (
+                        <>
+                            <Link
+                                href={teacherAttendanceIndex()}
+                                prefetch
+                                className={cn(
+                                    iconButton,
+                                    path.startsWith('/teacher/attendance') &&
+                                        'bg-primary/15 text-primary',
+                                )}
+                                aria-label="Attendance"
+                            >
+                                <CalendarCheck className="size-5" />
+                            </Link>
+                            <Link
+                                href={teacherMessagesIndex()}
+                                prefetch
+                                className={cn(
+                                    iconButton,
+                                    path.startsWith('/teacher/messages') &&
+                                        'bg-primary/15 text-primary',
+                                )}
+                                aria-label="Messages"
+                            >
+                                <MessageCircle className="size-5" />
+                                {unreadMessages > 0 && (
+                                    <span className="absolute top-1.5 right-1.5 flex min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] leading-4 font-bold text-white">
+                                        {unreadMessages > 9
+                                            ? '9+'
+                                            : unreadMessages}
+                                    </span>
+                                )}
+                            </Link>
+                        </>
                     )}
                     {isStudent && !locked && (
                         <Link

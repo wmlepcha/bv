@@ -40,7 +40,7 @@ function courseStatus(
           };
 }
 
-const LEVEL_COLORS: Record<string, string> = {
+export const LEVEL_COLORS: Record<string, string> = {
     A1: 'bg-sky-600',
     A2: 'bg-emerald-600',
     B1: 'bg-amber-600',

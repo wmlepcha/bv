@@ -11,14 +11,24 @@ export interface PresetOptions extends ScrollAnimationProps {
     to?: gsap.TweenVars;
 }
 
+/** Tablets (768-1279px): shorter, earlier reveals so text is not still waiting when you reach it. */
+const isTablet = (): boolean =>
+    typeof window !== 'undefined' &&
+    window.matchMedia('(min-width: 768px) and (max-width: 1279px)').matches;
+
 function baseTween(
     target: gsap.TweenTarget,
     from: gsap.TweenVars,
     to: gsap.TweenVars,
     options: PresetOptions,
 ) {
-    const { duration = 1, delay = 0, ease = 'power3.out' } = options;
-    const scrollTrigger = resolveScrollVars(options);
+    const tablet = isTablet();
+    const { ease = 'power3.out' } = options;
+    const duration = tablet ? Math.min(options.duration ?? 1, 0.55) : (options.duration ?? 1);
+    const delay = tablet ? (options.delay ?? 0) * 0.4 : (options.delay ?? 0);
+    const scrollTrigger = resolveScrollVars(
+        tablet ? { ...options, start: options.start ?? 'top 95%' } : options,
+    );
 
     return gsap.fromTo(target, from, {
         ...to,
@@ -38,7 +48,7 @@ export const presets = {
     },
 
     fadeUp(target: gsap.TweenTarget, options: PresetOptions = {}) {
-        const y = options.y ?? 60;
+        const y = options.y ?? (isTablet() ? 32 : 60);
 
         return baseTween(
             target,
@@ -74,9 +84,14 @@ export const presets = {
         targets: gsap.TweenTarget,
         options: PresetOptions & { stagger?: number; trigger?: Element } = {},
     ) {
-        const stagger = options.stagger ?? 0.12;
-        const { duration = 0.8, delay = 0, ease = 'power3.out' } = options;
-        const scrollTrigger = resolveScrollVars(options);
+        const tablet = isTablet();
+        const stagger = options.stagger ?? (tablet ? 0.07 : 0.12);
+        const { ease = 'power3.out' } = options;
+        const duration = tablet ? Math.min(options.duration ?? 0.8, 0.5) : (options.duration ?? 0.8);
+        const delay = tablet ? (options.delay ?? 0) * 0.4 : (options.delay ?? 0);
+        const scrollTrigger = resolveScrollVars(
+            tablet ? { ...options, start: options.start ?? 'top 95%' } : options,
+        );
         const trigger =
             options.trigger ??
             (targets instanceof Element

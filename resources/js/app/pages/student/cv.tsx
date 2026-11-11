@@ -49,6 +49,9 @@ const ACCEPTED_PDF_TYPES = ['application/pdf'];
 const ACCEPTED_PDF_ACCEPT = 'application/pdf';
 const CV_DRAFT_STORAGE_KEY = 'bv.student-cv.draft';
 const CV_DRAFT_STEP_KEY = 'bv.student-cv.step';
+
+/** Drafts are per user so accounts sharing a browser never see each other's answers. */
+const draftKey = (base: string, userId: number): string => `${base}.${userId}`;
 const LANGUAGE_PROFICIENCY_LEVELS = [
     'Beginner',
     'Intermediate',
@@ -549,13 +552,15 @@ function stripFileFields(data: FormData): FormData {
     };
 }
 
-function readCvDraft(): FormData | null {
+function readCvDraft(userId: number): FormData | null {
     if (typeof window === 'undefined') {
         return null;
     }
 
     try {
-        const raw = window.localStorage.getItem(CV_DRAFT_STORAGE_KEY);
+        const raw = window.localStorage.getItem(
+            draftKey(CV_DRAFT_STORAGE_KEY, userId),
+        );
 
         if (!raw) {
             return null;
@@ -569,33 +574,35 @@ function readCvDraft(): FormData | null {
     }
 }
 
-function writeCvDraft(data: FormData, stepId: CvStepId): void {
+function writeCvDraft(userId: number, data: FormData, stepId: CvStepId): void {
     if (typeof window === 'undefined') {
         return;
     }
 
     window.localStorage.setItem(
-        CV_DRAFT_STORAGE_KEY,
+        draftKey(CV_DRAFT_STORAGE_KEY, userId),
         JSON.stringify(stripFileFields(data)),
     );
-    window.localStorage.setItem(CV_DRAFT_STEP_KEY, stepId);
+    window.localStorage.setItem(draftKey(CV_DRAFT_STEP_KEY, userId), stepId);
 }
 
-function clearCvDraft(): void {
+function clearCvDraft(userId: number): void {
     if (typeof window === 'undefined') {
         return;
     }
 
-    window.localStorage.removeItem(CV_DRAFT_STORAGE_KEY);
-    window.localStorage.removeItem(CV_DRAFT_STEP_KEY);
+    window.localStorage.removeItem(draftKey(CV_DRAFT_STORAGE_KEY, userId));
+    window.localStorage.removeItem(draftKey(CV_DRAFT_STEP_KEY, userId));
 }
 
-function readCvDraftStep(): CvStepId | null {
+function readCvDraftStep(userId: number): CvStepId | null {
     if (typeof window === 'undefined') {
         return null;
     }
 
-    const saved = window.localStorage.getItem(CV_DRAFT_STEP_KEY);
+    const saved = window.localStorage.getItem(
+        draftKey(CV_DRAFT_STEP_KEY, userId),
+    );
 
     if (!saved) {
         return null;
@@ -1452,7 +1459,8 @@ function PhotoUploadField({
 }
 
 export default function StudentCv({ cv, options }: Props) {
-    const { flash } = usePage<PageProps>().props;
+    const { flash, auth } = usePage<PageProps>().props;
+    const userId = auth.user?.id ?? 0;
     const [tab, setTab] = useState<'edit' | 'preview'>('edit');
     const [previewLocale, setPreviewLocale] = useState<CvLocale>('en');
     const [printVariant, setPrintVariant] = useState<'basic' | 'full'>('basic');
@@ -1462,7 +1470,7 @@ export default function StudentCv({ cv, options }: Props) {
     const [downloadMenuOpen, setDownloadMenuOpen] = useState(false);
     const downloadMenuRef = useRef<HTMLDivElement>(null);
     const [stepId, setStepId] = useState<CvStepId>(
-        () => readCvDraftStep() ?? 'personal',
+        () => readCvDraftStep(userId) ?? 'personal',
     );
     const [draftNotice, setDraftNotice] = useState(false);
 
@@ -1567,7 +1575,7 @@ export default function StudentCv({ cv, options }: Props) {
             },
         };
 
-        const draft = readCvDraft();
+        const draft = readCvDraft(userId);
 
         if (!draft) {
             return fromServer;
@@ -1628,7 +1636,7 @@ export default function StudentCv({ cv, options }: Props) {
                         : fromServer.vitae.bilingual,
             },
         };
-    }, [cv]);
+    }, [cv, userId]);
 
     const form = useForm<FormData>('student-cv', initial).dontRemember(
         'passport_photo',
@@ -1683,14 +1691,14 @@ export default function StudentCv({ cv, options }: Props) {
     ]);
 
     useEffect(() => {
-        if (readCvDraft()) {
+        if (readCvDraft(userId)) {
             setDraftNotice(true);
         }
-    }, []);
+    }, [userId]);
 
     useEffect(() => {
-        writeCvDraft(form.data, stepId);
-    }, [form.data, stepId]);
+        writeCvDraft(userId, form.data, stepId);
+    }, [userId, form.data, stepId]);
 
     const completionPercent = useMemo(() => {
         const data = form.data;
@@ -1897,7 +1905,7 @@ export default function StudentCv({ cv, options }: Props) {
             preserveScroll: true,
             preserveState: true,
             onSuccess: () => {
-                clearCvDraft();
+                clearCvDraft(userId);
                 setDraftNotice(false);
                 form.setDefaults(stripFileFields(form.data));
                 setTab('preview');
@@ -2173,7 +2181,7 @@ export default function StudentCv({ cv, options }: Props) {
                                 Preview
                             </button>
                         </div>
-                        {completionPercent === 100 && (
+                        {completionPercent === 100 ? (
                             <div ref={downloadMenuRef} className="relative">
                                 <button
                                     type="button"
@@ -2237,6 +2245,21 @@ export default function StudentCv({ cv, options }: Props) {
                                     </div>
                                 )}
                             </div>
+                        ) : (
+                            <span
+                                title={`Complete all sections to download (${completionPercent}% done)`}
+                                className="inline-flex cursor-not-allowed"
+                            >
+                                <button
+                                    type="button"
+                                    disabled
+                                    className="pointer-events-none inline-flex items-center gap-2 rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-foreground opacity-60"
+                                >
+                                    <Download className="size-4" />
+                                    Download
+                                    <ChevronDown className="size-4 opacity-70" />
+                                </button>
+                            </span>
                         )}
                     </div>
                 </div>

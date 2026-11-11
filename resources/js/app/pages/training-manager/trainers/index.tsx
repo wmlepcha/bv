@@ -13,11 +13,8 @@ import {
 } from '@/components/ui/responsive-dialog';
 import { Spinner } from '@/components/ui/spinner';
 import { PrivateSeoHead } from '@shared/components/seo-head';
-import {
-    TrainerCard
-    
-} from './trainer-card';
-import type {TrainerCardData} from './trainer-card';
+import { TrainerCard } from './trainer-card';
+import type { TrainerCardData } from './trainer-card';
 import { TrainerHeatmap } from './trainer-heatmap';
 
 type Props = {
@@ -75,12 +72,12 @@ export default function TrainersIndex({ trainers }: Props) {
                             {view === 'grid' ? (
                                 <>
                                     <Flame className="size-4" />
-                                    View as heatmap
+                                    Workload view
                                 </>
                             ) : (
                                 <>
                                     <LayoutGrid className="size-4" />
-                                    View as grid
+                                    Card view
                                 </>
                             )}
                         </Button>

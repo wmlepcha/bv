@@ -19,12 +19,14 @@ export function ProjectCard({ post, index }: ProjectCardProps) {
     const gradient = overlayGradients[index % overlayGradients.length];
 
     return (
-        <ScaleIn delay={index * 0.08}>
+        <ScaleIn delay={index * 0.08} className="h-full">
             <Link
                 href={`/success-stories/${post.slug}`}
                 className={cn(
-                    'group relative flex min-h-[280px] overflow-hidden rounded-2xl border marketing-hairline shadow-lg transition-transform duration-300 hover:scale-[1.01] hover:shadow-xl md:min-h-[320px]',
-                    post.cardLayout === 'wide' ? 'md:min-h-[300px]' : 'md:min-h-[420px]',
+                    'group marketing-hairline relative flex h-full min-h-[280px] overflow-hidden rounded-2xl border shadow-lg transition-transform duration-300 hover:scale-[1.01] hover:shadow-xl md:min-h-[320px]',
+                    post.cardLayout === 'wide'
+                        ? 'md:min-h-[300px]'
+                        : 'md:min-h-[420px]',
                 )}
             >
                 {post.featuredImageUrl ? (
@@ -47,10 +49,10 @@ export function ProjectCard({ post, index }: ProjectCardProps) {
 
                 <div className="relative flex h-full w-full flex-col justify-between p-6 md:p-8">
                     <div>
-                        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-white/80">
+                        <p className="text-xs font-semibold tracking-[0.2em] text-white/80 uppercase">
                             {post.category.name}
                         </p>
-                        <h2 className="changa-one-regular mt-3 max-w-xl text-2xl leading-tight text-white md:text-3xl lg:text-4xl">
+                        <h2 className="changa-one-regular mt-3 max-w-xl text-2xl leading-tight break-words text-white md:text-3xl lg:text-4xl">
                             {post.title}
                         </h2>
                     </div>

@@ -109,6 +109,8 @@ class TrainerShowTest extends TestCase
                 ->where('trainers.0.id', $trainer->id)
                 ->where('trainers.0.batches_count', 1)
                 ->where('trainers.0.students_count', 1)
+                ->where('trainers.0.active_batches_count', 1)
+                ->where('trainers.0.active_students_count', 1)
                 ->where('trainers.0.assignments_count', 2)
             );
     }

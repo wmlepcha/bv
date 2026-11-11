@@ -80,12 +80,15 @@ function MobileAppLayout({ children }: { children: React.ReactNode }) {
                         unreadMessages,
                         unreadNotifications,
                     ).filter(
-                        // Students get attendance and notifications as header icons instead.
+                        // Students get attendance and notifications as header icons instead; teachers, attendance and messages.
                         (item) =>
-                            role !== 'student' ||
-                            !['Attendance', 'Notifications'].includes(
-                                item.title,
-                            ),
+                            !(
+                                role === 'student'
+                                    ? ['Attendance', 'Notifications']
+                                    : role === 'teacher'
+                                      ? ['Attendance', 'Messages']
+                                      : []
+                            ).includes(item.title),
                     )}
                 />
             )}

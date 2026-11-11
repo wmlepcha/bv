@@ -63,7 +63,7 @@ function tierFor(percent: number): Tier {
 }
 
 /** The answer-key version of the student's answer, shown only when they got it wrong. */
-function correctAnswerText(question: AssignmentQuestion): string | null {
+export function correctAnswerText(question: AssignmentQuestion): string | null {
     if (question.type === 'mcq') {
         return question.correct_index !== undefined
             ? (question.options?.[question.correct_index] ?? null)

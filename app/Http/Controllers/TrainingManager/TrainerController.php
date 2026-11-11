@@ -22,7 +22,19 @@ class TrainerController extends Controller
     {
         $trainers = User::query()
             ->where('role', UserRole::Teacher)
-            ->withCount(['teachingBatches', 'createdAssignments'])
+            ->withCount([
+                'teachingBatches',
+                'teachingBatches as active_batches_count' => fn ($query) => $query->where('is_active', true),
+                'createdAssignments',
+            ])
+            ->selectSub(
+                BatchEnrollment::query()
+                    ->selectRaw('count(distinct batch_enrollments.student_id)')
+                    ->join('batches', 'batches.id', '=', 'batch_enrollments.batch_id')
+                    ->whereColumn('batches.teacher_id', 'users.id')
+                    ->where('batches.is_active', true),
+                'active_students_count',
+            )
             ->selectSub(
                 BatchEnrollment::query()
                     ->selectRaw('count(distinct batch_enrollments.student_id)')

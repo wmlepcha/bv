@@ -6,7 +6,7 @@ export function HomeFooter() {
     const { contactEmail, contactPhone, copyright, offices, socialLinks } = siteLayout.footer;
 
     return (
-        <footer className="border-t border-border bg-muted/20 px-4 py-16 sm:px-6 sm:py-24">
+        <footer className="border-t border-border bg-muted/20 px-4 pt-16 pb-8 sm:px-6 sm:pt-24 sm:pb-10">
             <div className="mx-auto max-w-7xl 2xl:max-w-[90rem]">
                 <h2 className="changa-one-regular animate-in fade-in duration-700 text-2xl tracking-tight md:text-3xl">
                     Contact
@@ -69,7 +69,7 @@ export function HomeFooter() {
                     </div>
                 </div>
 
-                <div className="mt-16 animate-in fade-in duration-700 delay-500 fill-mode-both border-t border-border pt-8">
+                <div className="mt-12 animate-in fade-in duration-700 delay-500 fill-mode-both border-t border-border pt-6">
                     <p className="text-center text-sm text-muted-foreground">
                         &copy; {new Date().getFullYear()} {copyright}
                     </p>

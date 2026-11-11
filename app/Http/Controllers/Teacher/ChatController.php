@@ -24,7 +24,10 @@ class ChatController extends Controller
         $teacher = $request->user();
         $conversations = $this->chat->conversationsForTeacher($teacher);
 
-        $selectedId = $request->integer('conversation') ?: $conversations->first()?->id;
+        // `list` is the phone's "Back": show the inbox instead of auto-opening the latest conversation.
+        $selectedId = $request->boolean('list')
+            ? null
+            : ($request->integer('conversation') ?: $conversations->first()?->id);
         $selected = $selectedId !== null
             ? $conversations->firstWhere('id', $selectedId)
             : null;

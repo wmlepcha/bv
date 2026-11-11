@@ -1,13 +1,10 @@
 import { Link, usePage } from '@inertiajs/react';
+import { ChevronLeft, Share2 } from 'lucide-react';
 import { useState } from 'react';
-import { Button } from '@/components/ui/button';
 import { MaterialFileCard } from '@app/components/material-file-card';
 import { MaterialFolderCard } from '@app/components/material-folder-card';
-import {
-    ShareToBatchesModal
-    
-} from '@app/components/share-to-batches-modal';
-import type {ShareBatchOption} from '@app/components/share-to-batches-modal';
+import { ShareToBatchesModal } from '@app/components/share-to-batches-modal';
+import type { ShareBatchOption } from '@app/components/share-to-batches-modal';
 import { PrivateSeoHead } from '@shared/components/seo-head';
 
 type Props = {
@@ -74,25 +71,23 @@ export default function TeacherMaterialFolder({
         <>
             <PrivateSeoHead title={folder.name} />
             <div className="flex flex-col gap-6 p-2 sm:px-4">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-                    <div>
-                        <h1 className="text-2xl font-semibold tracking-tight">
+                <div>
+                    <Link
+                        href={backHref}
+                        className="-ml-1 inline-flex items-center text-sm font-medium text-primary"
+                    >
+                        <ChevronLeft className="size-5" />
+                        {breadcrumbs.length > 1
+                            ? breadcrumbs[breadcrumbs.length - 2].name
+                            : 'My Materials'}
+                    </Link>
+                    <div className="mt-1 flex items-start justify-between gap-3">
+                        <h1 className="text-2xl leading-tight font-semibold tracking-tight">
                             {folder.name}
                         </h1>
-                        <p className="mt-2 text-sm text-muted-foreground">
-                            Browse assigned training materials. Share folders or
-                            files with your batches.
-                        </p>
-                        {flash?.success && (
-                            <p className="mt-2 text-sm text-emerald-700 dark:text-emerald-400">
-                                {flash.success}
-                            </p>
-                        )}
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                        <Button
+                        <button
                             type="button"
-                            variant="secondary"
+                            className="mt-0.5 inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-border bg-card px-3.5 text-sm font-medium active:bg-muted"
                             onClick={() =>
                                 setShareTarget({
                                     type: 'folder',
@@ -102,40 +97,26 @@ export default function TeacherMaterialFolder({
                                 })
                             }
                         >
-                            Share folder
-                        </Button>
-                        <Button variant="outline" asChild>
-                            <Link href={backHref}>
-                                {folder.parent_id !== null
-                                    ? 'Up one level'
-                                    : 'Back to materials'}
-                            </Link>
-                        </Button>
+                            <Share2 className="size-4" />
+                            Share
+                        </button>
                     </div>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                        {[
+                            folders.length > 0 &&
+                                `${folders.length} ${folders.length === 1 ? 'folder' : 'folders'}`,
+                            files.length > 0 &&
+                                `${files.length} ${files.length === 1 ? 'item' : 'items'}`,
+                        ]
+                            .filter(Boolean)
+                            .join(' · ') || 'Empty'}
+                    </p>
+                    {flash?.success && (
+                        <p className="mt-2 text-sm text-emerald-700 dark:text-emerald-400">
+                            {flash.success}
+                        </p>
+                    )}
                 </div>
-
-                <nav className="flex flex-wrap items-center gap-2 text-sm">
-                    <Link
-                        href="/teacher/materials"
-                        className="text-muted-foreground hover:text-foreground"
-                    >
-                        Root
-                    </Link>
-                    {breadcrumbs.map((crumb) => (
-                        <span
-                            key={crumb.id}
-                            className="flex items-center gap-2"
-                        >
-                            <span className="text-muted-foreground">/</span>
-                            <Link
-                                href={`/teacher/materials/folders/${crumb.id}`}
-                                className="hover:text-foreground"
-                            >
-                                {crumb.name}
-                            </Link>
-                        </span>
-                    ))}
-                </nav>
 
                 {folders.length === 0 && files.length === 0 ? (
                     <div className="rounded-xl border border-dashed border-border p-10 text-center text-sm text-muted-foreground">
@@ -145,16 +126,17 @@ export default function TeacherMaterialFolder({
                     <div className="space-y-8">
                         {folders.length > 0 && (
                             <section className="space-y-3">
-                                <h2 className="text-sm font-medium text-muted-foreground">
+                                <h2 className="px-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
                                     Folders
                                 </h2>
-                                <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
                                     {folders.map((child) => (
                                         <MaterialFolderCard
                                             key={`folder-${child.id}`}
                                             name={child.name}
                                             href={`/teacher/materials/folders/${child.id}`}
                                             itemLabel="Folder"
+                                            compact
                                             colorIndex={child.id}
                                             onShare={() =>
                                                 setShareTarget({
@@ -174,9 +156,13 @@ export default function TeacherMaterialFolder({
 
                         {files.length > 0 && (
                             <section className="space-y-3">
-                                <h2 className="text-sm font-semibold tracking-tight">
-                                    Materials
+                                <h2 className="px-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                                    Files &amp; links
                                 </h2>
+                                <p className="px-1 text-xs text-muted-foreground">
+                                    Tap the play or open icon to preview. Use
+                                    the share icon to give your batches access.
+                                </p>
                                 <div className="rounded-2xl border border-border/60 bg-muted/20 p-2 sm:p-3">
                                     {files.map((file) => (
                                         <MaterialFileCard

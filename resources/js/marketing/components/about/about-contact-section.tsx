@@ -6,7 +6,7 @@ export function AboutContactSection() {
     const { contactEmail, contactPhone, offices } = siteLayout.footer;
 
     return (
-        <section className="px-4 py-16 sm:px-6 sm:py-24 md:py-32">
+        <section className="px-4 py-16 sm:px-6 sm:py-14 lg:py-20 xl:py-32">
             <div className="mx-auto w-full max-w-7xl 2xl:max-w-[90rem]">
                 <FadeUp>
                     <h2 className="changa-one-regular text-3xl tracking-tight md:text-4xl lg:text-5xl">

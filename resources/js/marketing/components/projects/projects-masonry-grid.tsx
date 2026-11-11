@@ -16,11 +16,12 @@ export function ProjectsMasonryGrid({ posts }: ProjectsMasonryGridProps) {
     }
 
     return (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3 md:gap-5 lg:gap-6">
+        <div className="grid grid-flow-dense grid-cols-1 gap-4 md:grid-cols-2 md:gap-5 lg:grid-cols-3 lg:gap-6">
             {posts.map((post, index) => (
                 <div
                     key={post.slug}
                     className={cn(
+                        'h-full',
                         post.cardLayout === 'wide' && 'md:col-span-2',
                     )}
                 >

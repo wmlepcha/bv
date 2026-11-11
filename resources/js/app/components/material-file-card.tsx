@@ -212,6 +212,18 @@ export function MaterialFileCard({
                 ? 'web'
                 : `.${normalized}`;
 
+    const typeLabel =
+        kind === 'youtube'
+            ? 'YouTube video'
+            : kind === 'youtube_playlist'
+              ? `YouTube playlist${playlistItems.length > 0 ? ` · ${playlistItems.length} videos` : ''}`
+              : kind === 'link'
+                ? 'Website link'
+                : `${style.label} file`;
+    const mobileSubtitle = [typeLabel, categoryLabel && `in ${categoryLabel}`]
+        .filter(Boolean)
+        .join(' · ');
+
     useEffect(() => {
         setPlaylistItems(initialPlaylistItems ?? []);
         setSelectedVideoId(initialPlaylistItems?.[0]?.video_id ?? null);
@@ -319,9 +331,14 @@ export function MaterialFileCard({
                         </span>
                     </button>
                 ) : (
-                    <p className="min-w-0 truncate text-sm font-medium sm:text-base">
-                        {name}
-                    </p>
+                    <div className="min-w-0">
+                        <p className="line-clamp-2 text-sm leading-snug font-medium sm:truncate sm:text-base">
+                            {name}
+                        </p>
+                        <p className="mt-0.5 truncate text-xs text-muted-foreground sm:hidden">
+                            {mobileSubtitle}
+                        </p>
+                    </div>
                 )}
 
                 <p className="hidden truncate text-sm text-muted-foreground sm:block">

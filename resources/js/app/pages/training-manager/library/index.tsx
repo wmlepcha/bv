@@ -120,9 +120,7 @@ export default function LibraryIndex({
         selected: number[];
     } | null>(null);
     const [shareTarget, setShareTarget] = useState<ShareTarget | null>(null);
-    const [renameTarget, setRenameTarget] = useState<RenameTarget | null>(
-        null,
-    );
+    const [renameTarget, setRenameTarget] = useState<RenameTarget | null>(null);
     const [relocateTarget, setRelocateTarget] = useState<RelocateTarget | null>(
         null,
     );
@@ -299,23 +297,30 @@ export default function LibraryIndex({
                                         name="parent_id"
                                         value={currentFolder?.id ?? ''}
                                     />
-                                    <Input
-                                        id="folder-name"
-                                        name="name"
-                                        required
-                                        placeholder="Folder name"
-                                        className="h-10"
-                                    />
+                                    <div className="flex gap-2 lg:flex-col">
+                                        <Input
+                                            id="folder-name"
+                                            name="name"
+                                            required
+                                            placeholder="Folder name"
+                                            className="h-10 min-w-0 flex-1"
+                                        />
+                                        <Button
+                                            type="submit"
+                                            className="h-10 shrink-0"
+                                            disabled={processing}
+                                        >
+                                            {processing && <Spinner />}
+                                            <FolderPlus className="size-4" />
+                                            <span className="lg:hidden">
+                                                Create
+                                            </span>
+                                            <span className="hidden lg:inline">
+                                                Create folder
+                                            </span>
+                                        </Button>
+                                    </div>
                                     <InputError message={errors.name} />
-                                    <Button
-                                        type="submit"
-                                        className="h-10"
-                                        disabled={processing}
-                                    >
-                                        {processing && <Spinner />}
-                                        <FolderPlus className="size-4" />
-                                        Create folder
-                                    </Button>
                                 </>
                             )}
                         </Form>

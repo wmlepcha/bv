@@ -136,6 +136,22 @@ class ChatTest extends TestCase
             ->assertForbidden();
     }
 
+    public function test_teacher_can_go_back_to_the_inbox_without_a_conversation_auto_opening(): void
+    {
+        [$student, $teacher] = $this->enrolledStudentWithTeacher();
+        $conversation = app(ChatService::class)->getOrCreateConversationForStudent($student);
+        $conversation->messages()->create(['sender_id' => $student->id, 'body' => 'Hello trainer']);
+
+        $this->actingAs($teacher)->get(route('teacher.messages.index'))
+            ->assertInertia(fn (Assert $page) => $page->where('selectedConversationId', $conversation->id));
+
+        $this->actingAs($teacher)->get(route('teacher.messages.index', ['list' => 1]))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('selectedConversationId', null)
+                ->has('conversations', 1)
+                ->has('messages', 0));
+    }
+
     public function test_marking_read_clears_unread_count(): void
     {
         [$student, $teacher] = $this->enrolledStudentWithTeacher();

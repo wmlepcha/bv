@@ -7,7 +7,7 @@ interface AboutMissionVisionSectionProps {
 
 export function AboutMissionVisionSection({ mission, vision }: AboutMissionVisionSectionProps) {
     return (
-        <section className="px-4 py-16 sm:px-6 sm:py-24 md:py-32">
+        <section className="px-4 py-16 sm:px-6 sm:py-14 lg:py-20 xl:py-32">
             <div className="mx-auto w-full max-w-7xl 2xl:max-w-[90rem]">
                 <StaggerChildren className="grid gap-8 md:grid-cols-2">
                     <div className="rounded-2xl border marketing-panel p-8 md:p-10">

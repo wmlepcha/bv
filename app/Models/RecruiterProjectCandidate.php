@@ -2,7 +2,10 @@
 
 namespace App\Models;
 
+use App\Enums\PipelineStage;
+use Database\Factories\RecruiterProjectCandidateFactory;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -17,12 +20,17 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $congratulated_at
  * @property Carbon|null $requirements_sent_at
  * @property Carbon|null $sent_to_recruiter_at
+ * @property PipelineStage|null $pipeline_stage
  * @property-read RecruiterProject $project
  * @property-read StudentProfile $studentProfile
  * @property-read Collection<int, ProjectRequirement> $requirements
+ * @property-read Collection<int, ProjectCandidateStage> $stages
  */
 class RecruiterProjectCandidate extends Model
 {
+    /** @use HasFactory<RecruiterProjectCandidateFactory> */
+    use HasFactory;
+
     /**
      * @var list<string>
      */
@@ -34,6 +42,7 @@ class RecruiterProjectCandidate extends Model
         'congratulated_at',
         'requirements_sent_at',
         'sent_to_recruiter_at',
+        'pipeline_stage',
     ];
 
     /**
@@ -46,6 +55,7 @@ class RecruiterProjectCandidate extends Model
             'congratulated_at' => 'datetime',
             'requirements_sent_at' => 'datetime',
             'sent_to_recruiter_at' => 'datetime',
+            'pipeline_stage' => PipelineStage::class,
         ];
     }
 
@@ -71,6 +81,14 @@ class RecruiterProjectCandidate extends Model
     public function requirements(): HasMany
     {
         return $this->hasMany(ProjectRequirement::class)->orderBy('id');
+    }
+
+    /**
+     * @return HasMany<ProjectCandidateStage, $this>
+     */
+    public function stages(): HasMany
+    {
+        return $this->hasMany(ProjectCandidateStage::class)->orderBy('occurred_on')->orderBy('id');
     }
 
     public function isApproved(): bool

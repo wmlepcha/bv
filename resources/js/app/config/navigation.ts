@@ -12,6 +12,7 @@ import {
     MessageCircle,
     MessageSquareText,
     Presentation,
+    Route,
     Users,
 } from 'lucide-react';
 import { dashboard } from '@/routes';
@@ -127,6 +128,11 @@ export function getMainNavItems(
                 icon: LayoutGrid,
             },
             {
+                title: 'Pipeline',
+                href: '/pipeline',
+                icon: Route,
+            },
+            {
                 title: 'Notifications',
                 href: notificationsIndex(),
                 icon: Bell,
@@ -151,6 +157,11 @@ export function getMainNavItems(
                 title: 'Submissions',
                 href: '/recruitment-manager/projects',
                 icon: Briefcase,
+            },
+            {
+                title: 'Pipeline',
+                href: '/recruitment-manager/pipeline',
+                icon: Route,
             },
             {
                 title: 'Inquiries',

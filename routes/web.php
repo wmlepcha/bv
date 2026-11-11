@@ -12,6 +12,7 @@ use App\Http\Controllers\Filament\InquiryDocumentController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\InquiryController;
 use App\Http\Controllers\PaymentInvoiceDownloadController;
+use App\Http\Controllers\Pipeline\CandidatePipelineController;
 use App\Http\Controllers\ProjectManager\DashboardController as ProjectManagerDashboardController;
 use App\Http\Controllers\ProjectManager\RobotsController as ProjectManagerRobotsController;
 use App\Http\Controllers\ProjectsController;
@@ -73,6 +74,11 @@ Route::domain(config('mis.domain'))->name('mis.')->group(function () {
 
     Route::middleware(['auth', 'verified', 'role:project_manager'])->group(function () {
         Route::get('/dashboard', ProjectManagerDashboardController::class)->name('dashboard');
+
+        Route::get('/pipeline', [CandidatePipelineController::class, 'index'])->name('pipeline.index');
+        Route::get('/pipeline/{candidate}', [CandidatePipelineController::class, 'show'])->name('pipeline.show');
+        Route::put('/pipeline/{candidate}/stages/{stage}', [CandidatePipelineController::class, 'update'])->name('pipeline.stages.update');
+        Route::delete('/pipeline/{candidate}/stages/{stage}', [CandidatePipelineController::class, 'destroy'])->name('pipeline.stages.destroy');
     });
 });
 
@@ -274,6 +280,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
         Route::get('/inquiries', [RecruitmentManagerInquiryController::class, 'index'])->name('inquiries.index');
         Route::get('/inquiries/{inquiry}/documents/{field}', [InquiryDocumentController::class, 'download'])->name('inquiries.documents');
+
+        Route::get('/pipeline', [CandidatePipelineController::class, 'index'])->name('pipeline.index');
+        Route::get('/pipeline/{candidate}', [CandidatePipelineController::class, 'show'])->name('pipeline.show');
+        Route::put('/pipeline/{candidate}/stages/{stage}', [CandidatePipelineController::class, 'update'])->name('pipeline.stages.update');
+        Route::delete('/pipeline/{candidate}/stages/{stage}', [CandidatePipelineController::class, 'destroy'])->name('pipeline.stages.destroy');
 
         Route::get('/recruiters', [RecruitmentManagerRecruiterController::class, 'index'])->name('recruiters.index');
         Route::get('/recruiters/create', [RecruitmentManagerRecruiterController::class, 'create'])->name('recruiters.create');

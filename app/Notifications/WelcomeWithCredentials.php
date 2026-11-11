@@ -78,6 +78,7 @@ class WelcomeWithCredentials extends Notification implements ShouldQueue
             UserRole::Admin => 'an admin',
             UserRole::Recruiter => 'a recruiter',
             UserRole::RecruitmentManager => 'a recruitment manager',
+            UserRole::ProjectManager => 'a project manager',
             UserRole::SalesTeam => 'a sales team member',
             UserRole::Employee => 'staff',
             UserRole::Student => 'a candidate',

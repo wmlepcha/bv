@@ -22,5 +22,5 @@ export type AuthLayoutProps = {
     blurb?: string;
     containerClassName?: string;
     backHref?: string;
-    panel?: 'recruitment_manager' | 'training_manager';
+    panel?: 'recruitment_manager' | 'training_manager' | 'project_manager';
 };

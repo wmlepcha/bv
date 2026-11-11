@@ -15,6 +15,7 @@ class LoginResponse implements LoginResponseContract
         $redirect = match (true) {
             $user?->isTrainingManager() === true => route('training-manager.dashboard'),
             $user?->isRecruitmentManager() === true => route('recruitment-manager.dashboard'),
+            $user?->isProjectManager() === true => route('mis.dashboard'),
             default => route('dashboard'),
         };
 

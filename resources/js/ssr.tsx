@@ -52,7 +52,8 @@ export default createInertiaApp({
 
         if (
             name === 'auth/training-manager-login' ||
-            name === 'auth/recruitment-manager-login'
+            name === 'auth/recruitment-manager-login' ||
+            name === 'auth/project-manager-login'
         ) {
             return AuthTrainingManagerLayout;
         }

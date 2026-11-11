@@ -119,6 +119,22 @@ export function getMainNavItems(
         ];
     }
 
+    if (role === 'project_manager') {
+        return [
+            {
+                title: 'Dashboard',
+                href: '/dashboard',
+                icon: LayoutGrid,
+            },
+            {
+                title: 'Notifications',
+                href: notificationsIndex(),
+                icon: Bell,
+                badge: unreadNotificationsCount || undefined,
+            },
+        ];
+    }
+
     if (role === 'recruitment_manager') {
         return [
             {

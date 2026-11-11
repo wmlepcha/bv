@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AboutController;
 use App\Http\Controllers\ActivationCodeController;
+use App\Http\Controllers\Auth\ProjectManagerLoginController;
 use App\Http\Controllers\Auth\RecruitmentManagerLoginController;
 use App\Http\Controllers\Auth\StudentRegistrationController;
 use App\Http\Controllers\Auth\TrainingManagerLoginController;
@@ -11,6 +12,8 @@ use App\Http\Controllers\Filament\InquiryDocumentController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\InquiryController;
 use App\Http\Controllers\PaymentInvoiceDownloadController;
+use App\Http\Controllers\ProjectManager\DashboardController as ProjectManagerDashboardController;
+use App\Http\Controllers\ProjectManager\RobotsController as ProjectManagerRobotsController;
 use App\Http\Controllers\ProjectsController;
 use App\Http\Controllers\Recruiter\BatchTransferController;
 use App\Http\Controllers\Recruiter\ProjectCandidateController as RecruiterProjectCandidateController;
@@ -59,6 +62,19 @@ use App\Http\Controllers\TrainingManager\StudentLevelController as TrainingManag
 use App\Http\Controllers\TrainingManager\TrainerController as TrainingManagerTrainerController;
 use App\Models\StudentProfile;
 use Illuminate\Support\Facades\Route;
+
+/*
+| MIS (project manager dashboard). Registered first so these routes win on the MIS host;
+| RestrictMisHost returns 404 there for every route outside this group and the sign-in routes.
+*/
+Route::domain(config('mis.domain'))->name('mis.')->group(function () {
+    Route::get('/robots.txt', ProjectManagerRobotsController::class)->name('robots');
+    Route::get('/', ProjectManagerLoginController::class)->name('login');
+
+    Route::middleware(['auth', 'verified', 'role:project_manager'])->group(function () {
+        Route::get('/dashboard', ProjectManagerDashboardController::class)->name('dashboard');
+    });
+});
 
 Route::get('/robots.txt', RobotsController::class)->name('robots');
 Route::get('/sitemap.xml', SitemapController::class)->name('sitemap');

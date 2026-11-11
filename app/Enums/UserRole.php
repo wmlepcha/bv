@@ -12,6 +12,7 @@ enum UserRole: string
     case TrainingManager = 'training_manager';
     case RecruitmentManager = 'recruitment_manager';
     case SalesTeam = 'sales_team';
+    case ProjectManager = 'project_manager';
 
     /**
      * @return list<string>

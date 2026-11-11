@@ -6,6 +6,7 @@ use App\Filament\Pages\Auth\Login;
 use App\Filament\Pages\Dashboard;
 use App\Http\Controllers\Filament\InquiryDocumentController;
 use App\Http\Controllers\Filament\PaymentSlipController;
+use App\Http\Middleware\RestrictMisHost;
 use App\Support\Brand;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
@@ -116,6 +117,7 @@ class AdminPanelProvider extends PanelProvider
                 SubstituteBindings::class,
                 DisableBladeIconComponents::class,
                 DispatchServingFilamentEvent::class,
+                RestrictMisHost::class,
             ])
             ->authMiddleware([
                 Authenticate::class,

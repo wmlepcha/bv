@@ -114,6 +114,11 @@ class User extends Authenticatable implements FilamentUser, MustVerifyEmail, Pas
         return $this->role === UserRole::RecruitmentManager;
     }
 
+    public function isProjectManager(): bool
+    {
+        return $this->role === UserRole::ProjectManager;
+    }
+
     public function isEmployee(): bool
     {
         return $this->role === UserRole::Employee;

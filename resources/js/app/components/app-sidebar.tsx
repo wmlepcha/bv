@@ -23,6 +23,7 @@ const ROLE_LABELS: Record<UserRole, string> = {
     teacher: 'Faculty',
     training_manager: 'Training Manager',
     recruitment_manager: 'Recruitment Manager',
+    project_manager: 'Project Manager',
     recruiter: 'Recruiter',
     employee: 'Employee',
     admin: 'Admin',

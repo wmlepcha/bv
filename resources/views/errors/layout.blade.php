@@ -7,6 +7,7 @@
 
         if ($viewer !== null) {
             $home = match (true) {
+                $viewer->isProjectManager() => route('mis.dashboard'),
                 $viewer->isRecruitmentManager() => route('recruitment-manager.dashboard'),
                 $viewer->isTrainingManager() => route('training-manager.dashboard'),
                 default => route('dashboard'),

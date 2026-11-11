@@ -108,6 +108,14 @@ class UserFactory extends Factory
         ]);
     }
 
+    public function projectManager(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'role' => UserRole::ProjectManager,
+            'registration_paid_at' => now(),
+        ]);
+    }
+
     public function recruitmentManager(): static
     {
         return $this->state(fn (array $attributes) => [

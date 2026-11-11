@@ -32,6 +32,16 @@ class AuthenticateUser
             return $user;
         }
 
+        if ($portal === 'project_manager') {
+            if (! $user->isProjectManager()) {
+                throw ValidationException::withMessages([
+                    Fortify::username() => $this->wrongPortalMessage($user, 'project_manager'),
+                ]);
+            }
+
+            return $user;
+        }
+
         if ($portal === 'recruitment_manager') {
             if (! $user->isRecruitmentManager()) {
                 throw ValidationException::withMessages([
@@ -51,6 +61,12 @@ class AuthenticateUser
         if ($user->isRecruitmentManager()) {
             throw ValidationException::withMessages([
                 Fortify::username() => 'This account is for recruitment managers. Please use the recruitment manager login.',
+            ]);
+        }
+
+        if ($user->isProjectManager()) {
+            throw ValidationException::withMessages([
+                Fortify::username() => 'This account is for project managers. Please use the MIS login.',
             ]);
         }
 
@@ -99,6 +115,10 @@ class AuthenticateUser
             return 'This account is for recruitment managers. Please use the recruitment manager login.';
         }
 
+        if ($user->isProjectManager()) {
+            return 'This account is for project managers. Please use the MIS login.';
+        }
+
         if ($attemptedPortal === 'student') {
             return 'This account is for recruiters or employees. Please use the recruiter/employee login.';
         }
@@ -107,7 +127,7 @@ class AuthenticateUser
             return 'This account is for recruiters or employees. Please use the recruiter/employee login.';
         }
 
-        if ($attemptedPortal === 'recruitment_manager') {
+        if ($attemptedPortal === 'recruitment_manager' || $attemptedPortal === 'project_manager') {
             return 'This account is for recruiters or employees. Please use the recruiter/employee login.';
         }
 

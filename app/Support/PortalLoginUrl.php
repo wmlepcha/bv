@@ -19,6 +19,7 @@ class PortalLoginUrl
             UserRole::TrainingManager => 'training_manager',
             UserRole::RecruitmentManager => 'recruitment_manager',
             UserRole::SalesTeam => 'sales_team',
+            UserRole::ProjectManager => 'project_manager',
             UserRole::Admin, UserRole::Recruiter, UserRole::Employee => 'staff',
             default => 'student',
         };
@@ -29,6 +30,10 @@ class PortalLoginUrl
 
         if ($portal === 'sales_team') {
             return url('/bv-admin');
+        }
+
+        if ($portal === 'project_manager') {
+            return route('mis.login');
         }
 
         if ($portal === 'recruitment_manager') {

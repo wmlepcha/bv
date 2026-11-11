@@ -5,7 +5,8 @@ export type UserRole =
     | 'admin'
     | 'teacher'
     | 'training_manager'
-    | 'recruitment_manager';
+    | 'recruitment_manager'
+    | 'project_manager';
 
 export type User = {
     id: number;

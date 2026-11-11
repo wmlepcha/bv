@@ -22,6 +22,10 @@ class DashboardController extends Controller
             return redirect('/bv-admin');
         }
 
+        if ($user->isProjectManager()) {
+            return redirect()->route('mis.dashboard');
+        }
+
         if ($user->isRecruitmentManager()) {
             return redirect()->route('recruitment-manager.dashboard');
         }

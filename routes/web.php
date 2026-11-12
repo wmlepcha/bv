@@ -28,6 +28,7 @@ use App\Http\Controllers\RecruitmentManager\DashboardController as RecruitmentMa
 use App\Http\Controllers\RecruitmentManager\InquiryController as RecruitmentManagerInquiryController;
 use App\Http\Controllers\RecruitmentManager\ProjectController as RecruitmentManagerProjectController;
 use App\Http\Controllers\RecruitmentManager\RecruiterController as RecruitmentManagerRecruiterController;
+use App\Http\Controllers\RecruitmentManager\WaitingForOfferController;
 use App\Http\Controllers\ReferralController;
 use App\Http\Controllers\RegistrationPaymentController;
 use App\Http\Controllers\RobotsController;
@@ -287,6 +288,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/pipeline/{candidate}', [CandidatePipelineController::class, 'show'])->name('pipeline.show');
         Route::put('/pipeline/{candidate}/stages/{stage}', [CandidatePipelineController::class, 'update'])->name('pipeline.stages.update');
         Route::delete('/pipeline/{candidate}/stages/{stage}', [CandidatePipelineController::class, 'destroy'])->name('pipeline.stages.destroy');
+
+        Route::get('/waiting', [WaitingForOfferController::class, 'index'])->name('waiting.index');
+        Route::get('/waiting/export', [WaitingForOfferController::class, 'export'])->name('waiting.export');
 
         Route::get('/recruiters', [RecruitmentManagerRecruiterController::class, 'index'])->name('recruiters.index');
         Route::get('/recruiters/create', [RecruitmentManagerRecruiterController::class, 'create'])->name('recruiters.create');

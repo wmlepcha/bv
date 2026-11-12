@@ -6,6 +6,7 @@ import {
     ClipboardList,
     FileUser,
     FolderOpen,
+    Hourglass,
     Inbox,
     LayoutGrid,
     LifeBuoy,
@@ -156,6 +157,11 @@ export function getMainNavItems(
                 title: 'Pipeline',
                 href: '/recruitment-manager/pipeline',
                 icon: Route,
+            },
+            {
+                title: 'Waiting for offer',
+                href: '/recruitment-manager/waiting',
+                icon: Hourglass,
             },
             {
                 title: 'Inquiries',

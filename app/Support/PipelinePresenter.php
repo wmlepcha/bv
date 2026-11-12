@@ -9,6 +9,7 @@ use App\Models\RecruiterProjectCandidate;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Shapes pipeline data for staff screens. Deliberately limited to names, project and stage details:
@@ -57,6 +58,90 @@ class PipelinePresenter
             'projects' => RecruiterProject::query()->whereNotNull('finalized_at')->orderBy('name')->get(['id', 'name'])
                 ->map(fn (RecruiterProject $project): array => ['id' => $project->id, 'name' => $project->name])->values(),
             'stages' => PipelineStage::options(),
+        ];
+    }
+
+    /**
+     * Dashboard numbers. Each stage counts the candidates who have reached it (a stage row exists), so the funnel never shrinks when someone moves on.
+     *
+     * @return array<string, mixed>
+     */
+    public function summary(?int $projectId = null): array
+    {
+        $shortlisted = $this->eligible()
+            ->when($projectId !== null, fn (Builder $query) => $query->where('recruiter_project_id', $projectId))
+            ->selectRaw('recruiter_project_id, count(*) as total')
+            ->groupBy('recruiter_project_id')
+            ->pluck('total', 'recruiter_project_id');
+
+        $reached = [];
+        DB::table('project_candidate_stages as s')
+            ->join('recruiter_project_candidates as c', 'c.id', '=', 's.recruiter_project_candidate_id')
+            ->whereIn('c.recruiter_project_id', $shortlisted->keys())
+            ->selectRaw('c.recruiter_project_id as project_id, s.stage, count(*) as total')
+            ->groupBy('c.recruiter_project_id', 's.stage')
+            ->get()
+            ->each(function (object $row) use (&$reached): void {
+                $reached[$row->project_id][$row->stage] = (int) $row->total;
+            });
+
+        $count = fn (?int $project, PipelineStage $stage): int => $project === null
+            ? array_sum(array_column($reached, $stage->value))
+            : ($reached[$project][$stage->value] ?? 0);
+
+        $funnelStages = [
+            PipelineStage::InterviewScheduled,
+            PipelineStage::InterviewDone,
+            PipelineStage::Selected,
+            PipelineStage::ContractReceived,
+            PipelineStage::VisaApplied,
+            PipelineStage::VisaGranted,
+            PipelineStage::Joined,
+        ];
+
+        $total = (int) $shortlisted->sum();
+        $previous = $total;
+        $funnel = [['label' => 'Shortlisted', 'count' => $total, 'conversion' => null]];
+
+        foreach ($funnelStages as $stage) {
+            $reachedCount = $count(null, $stage);
+            $funnel[] = [
+                'label' => $stage->label(),
+                'count' => $reachedCount,
+                'conversion' => $previous > 0 ? (int) round($reachedCount / $previous * 100) : null,
+            ];
+            $previous = $reachedCount;
+        }
+
+        $projects = RecruiterProject::query()->whereIn('id', $shortlisted->keys())->orderBy('name')->get(['id', 'name', 'country'])
+            ->map(fn (RecruiterProject $project): array => [
+                'id' => $project->id,
+                'name' => $project->name,
+                'country' => $project->country,
+                'shortlisted' => (int) $shortlisted[$project->id],
+                'interviews' => $count($project->id, PipelineStage::InterviewScheduled),
+                'selected' => $count($project->id, PipelineStage::Selected),
+                'rejected' => $count($project->id, PipelineStage::Rejected),
+                'contracts' => $count($project->id, PipelineStage::ContractReceived),
+                'visas' => $count($project->id, PipelineStage::VisaGranted),
+                'joined' => $count($project->id, PipelineStage::Joined),
+            ])->values();
+
+        return [
+            'cards' => [
+                ['key' => 'interviews', 'label' => 'Interviews', 'count' => $count(null, PipelineStage::InterviewScheduled)],
+                ['key' => 'selected', 'label' => 'Selected', 'count' => $count(null, PipelineStage::Selected)],
+                ['key' => 'rejected', 'label' => 'Rejected', 'count' => $count(null, PipelineStage::Rejected)],
+                ['key' => 'contracts', 'label' => 'Contracts received', 'count' => $count(null, PipelineStage::ContractReceived)],
+                ['key' => 'visas', 'label' => 'Visas granted', 'count' => $count(null, PipelineStage::VisaGranted)],
+                ['key' => 'joined', 'label' => 'Joined', 'count' => $count(null, PipelineStage::Joined)],
+            ],
+            'funnel' => $funnel,
+            'projects' => $projects,
+            'withdrawn' => $count(null, PipelineStage::Withdrawn),
+            'filterProjects' => RecruiterProject::query()->whereNotNull('finalized_at')->orderBy('name')->get(['id', 'name'])
+                ->map(fn (RecruiterProject $project): array => ['id' => $project->id, 'name' => $project->name])->values(),
+            'project' => $projectId,
         ];
     }
 

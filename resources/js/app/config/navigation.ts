@@ -132,12 +132,6 @@ export function getMainNavItems(
                 href: '/pipeline',
                 icon: Route,
             },
-            {
-                title: 'Notifications',
-                href: notificationsIndex(),
-                icon: Bell,
-                badge: unreadNotificationsCount || undefined,
-            },
         ];
     }
 

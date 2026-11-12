@@ -76,6 +76,7 @@ Route::domain(config('mis.domain'))->name('mis.')->group(function () {
         Route::get('/dashboard', ProjectManagerDashboardController::class)->name('dashboard');
 
         Route::get('/pipeline', [CandidatePipelineController::class, 'index'])->name('pipeline.index');
+        Route::get('/pipeline/export', [CandidatePipelineController::class, 'export'])->name('pipeline.export');
         Route::get('/pipeline/{candidate}', [CandidatePipelineController::class, 'show'])->name('pipeline.show');
         Route::put('/pipeline/{candidate}/stages/{stage}', [CandidatePipelineController::class, 'update'])->name('pipeline.stages.update');
         Route::delete('/pipeline/{candidate}/stages/{stage}', [CandidatePipelineController::class, 'destroy'])->name('pipeline.stages.destroy');
@@ -282,6 +283,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/inquiries/{inquiry}/documents/{field}', [InquiryDocumentController::class, 'download'])->name('inquiries.documents');
 
         Route::get('/pipeline', [CandidatePipelineController::class, 'index'])->name('pipeline.index');
+        Route::get('/pipeline/export', [CandidatePipelineController::class, 'export'])->name('pipeline.export');
         Route::get('/pipeline/{candidate}', [CandidatePipelineController::class, 'show'])->name('pipeline.show');
         Route::put('/pipeline/{candidate}/stages/{stage}', [CandidatePipelineController::class, 'update'])->name('pipeline.stages.update');
         Route::delete('/pipeline/{candidate}/stages/{stage}', [CandidatePipelineController::class, 'destroy'])->name('pipeline.stages.destroy');

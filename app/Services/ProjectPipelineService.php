@@ -3,11 +3,14 @@
 namespace App\Services;
 
 use App\Enums\PipelineStage;
+use App\Enums\UserRole;
 use App\Models\ProjectCandidateStage;
 use App\Models\RecruiterProjectCandidate;
 use App\Models\User;
+use App\Notifications\CandidateStageRecorded;
 use DomainException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 
 /**
  * Records where an approved candidate stands after the recruiter says yes: interviews, selection, contract, visa, joining.
@@ -27,7 +30,7 @@ class ProjectPipelineService
         ?string $outcome = null,
         ?string $notes = null,
     ): ProjectCandidateStage {
-        return DB::transaction(function () use ($candidate, $stage, $occurredOn, $recorder, $outcome, $notes): ProjectCandidateStage {
+        $entry = DB::transaction(function () use ($candidate, $stage, $occurredOn, $recorder, $outcome, $notes): ProjectCandidateStage {
             $candidate = RecruiterProjectCandidate::query()->lockForUpdate()->findOrFail($candidate->id);
             $recorded = $candidate->stages()->get()->pluck('stage')->all();
 
@@ -55,6 +58,27 @@ class ProjectPipelineService
 
             return $entry;
         });
+
+        if ($entry->wasRecentlyCreated) {
+            $this->notifyStaff($entry, $recorder);
+        }
+
+        return $entry;
+    }
+
+    /**
+     * Tell the project's recruiter and the recruitment managers, except whoever made the change.
+     */
+    private function notifyStaff(ProjectCandidateStage $entry, User $recorder): void
+    {
+        $candidate = $entry->candidate()->with('project.owner', 'studentProfile.user')->firstOrFail();
+
+        $recipients = User::query()->where('role', UserRole::RecruitmentManager)->get()
+            ->push($candidate->project->owner)
+            ->unique('id')
+            ->reject(fn (User $user): bool => $user->is($recorder));
+
+        Notification::send($recipients, new CandidateStageRecorded($candidate, $entry->stage));
     }
 
     /**

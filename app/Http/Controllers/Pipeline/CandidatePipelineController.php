@@ -15,6 +15,7 @@ use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Shared by the MIS (project manager) and the recruitment manager; each reaches it through its own routes.
@@ -27,6 +28,20 @@ class CandidatePipelineController extends Controller
             ...$presenter->index($request),
             'urls' => $this->urls($request),
         ]);
+    }
+
+    public function export(Request $request, PipelinePresenter $presenter): StreamedResponse
+    {
+        return response()->streamDownload(function () use ($request, $presenter): void {
+            $out = fopen('php://output', 'w');
+            fwrite($out, "\xEF\xBB\xBF");
+
+            foreach ($presenter->exportRows($request) as $row) {
+                fputcsv($out, $row);
+            }
+
+            fclose($out);
+        }, 'pipeline-'.now()->toDateString().'.csv', ['Content-Type' => 'text/csv']);
     }
 
     public function show(Request $request, RecruiterProjectCandidate $candidate, PipelinePresenter $presenter): Response
@@ -80,6 +95,7 @@ class CandidatePipelineController extends Controller
 
         return [
             'index' => route($prefix.'.pipeline.index'),
+            'export' => route($prefix.'.pipeline.export'),
             'stage_base' => $candidate !== null ? route($prefix.'.pipeline.show', $candidate) : '',
         ];
     }

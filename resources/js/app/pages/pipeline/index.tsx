@@ -33,7 +33,7 @@ type Props = {
     filters: { search: string; project: number | null; stage: string };
     projects: { id: number; name: string }[];
     stages: { value: string; label: string }[];
-    urls: { index: string };
+    urls: { index: string; export: string };
 };
 
 const ALL = '__all__';
@@ -120,18 +120,33 @@ export default function PipelineIndex({
 
     const open = (row: Row) => `${urls.index}/${row.id}`;
 
+    const exportQuery = new URLSearchParams(
+        Object.entries(filters).flatMap(([key, value]) =>
+            value ? [[key, String(value)]] : [],
+        ),
+    ).toString();
+
     return (
         <>
             <PrivateSeoHead title="Candidate pipeline" />
             <div className="flex flex-col gap-5 p-2 sm:px-4">
-                <div>
-                    <h1 className="text-2xl font-semibold tracking-tight">
-                        Candidate pipeline
-                    </h1>
-                    <p className="mt-2 text-sm text-muted-foreground">
-                        Candidates a recruiter has approved. Open one to record
-                        interviews, selection, contract, visa and joining.
-                    </p>
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                        <h1 className="text-2xl font-semibold tracking-tight">
+                            Candidate pipeline
+                        </h1>
+                        <p className="mt-2 text-sm text-muted-foreground">
+                            Candidates a recruiter has approved. Open one to
+                            record interviews, selection, contract, visa and
+                            joining.
+                        </p>
+                    </div>
+                    <a
+                        href={`${urls.export}${exportQuery ? `?${exportQuery}` : ''}`}
+                        className="rounded-lg border border-input px-3 py-1.5 text-sm font-medium hover:bg-muted"
+                    >
+                        Download CSV
+                    </a>
                 </div>
 
                 <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">

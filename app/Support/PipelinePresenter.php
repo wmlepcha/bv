@@ -30,22 +30,95 @@ class PipelinePresenter
     }
 
     /**
-     * @return array<string, mixed>
+     * @return array{0: string, 1: int|null, 2: string}
      */
-    public function index(Request $request): array
+    private function filters(Request $request): array
     {
-        $search = trim((string) $request->query('search', ''));
-        $projectId = $request->integer('project') ?: null;
-        $stage = (string) $request->query('stage', '');
+        return [trim((string) $request->query('search', '')), $request->integer('project') ?: null, (string) $request->query('stage', '')];
+    }
 
-        $paginator = $this->eligible()
-            ->with(['project:id,name,country,user_id', 'project.owner:id,name', 'studentProfile.user:id,name,student_number'])
+    /**
+     * @return Builder<RecruiterProjectCandidate>
+     */
+    private function filtered(Request $request): Builder
+    {
+        [$search, $projectId, $stage] = $this->filters($request);
+
+        return $this->eligible()
             ->when($search !== '', fn (Builder $query) => $query->whereHas('studentProfile.user', fn (Builder $user) => $user
                 ->where('name', 'like', '%'.$search.'%')
                 ->orWhere('student_number', 'like', '%'.$search.'%')))
             ->when($projectId !== null, fn (Builder $query) => $query->where('recruiter_project_id', $projectId))
             ->when($stage === 'none', fn (Builder $query) => $query->whereNull('pipeline_stage'))
-            ->when(PipelineStage::tryFrom($stage) !== null, fn (Builder $query) => $query->where('pipeline_stage', $stage))
+            ->when(PipelineStage::tryFrom($stage) !== null, fn (Builder $query) => $query->where('pipeline_stage', $stage));
+    }
+
+    /**
+     * One row per candidate matching the list filters, with the date of every stage, for download.
+     *
+     * @return \Generator<int, list<string|int|null>>
+     */
+    public function exportRows(Request $request): \Generator
+    {
+        yield ['Name', 'Student number', 'Project', 'Country', 'Recruiter', 'Current stage', 'Approved on', ...array_map(fn (PipelineStage $stage): string => $stage->label(), PipelineStage::cases())];
+
+        $query = $this->filtered($request)
+            ->with(['project.owner:id,name', 'studentProfile.user:id,name,student_number', 'stages'])
+            ->orderByDesc('approved_at')->orderByDesc('id');
+
+        foreach ($query->lazyById() as $candidate) {
+            $dates = $candidate->stages->mapWithKeys(fn (ProjectCandidateStage $entry): array => [$entry->stage->value => $entry->occurred_on->toDateString()]);
+
+            yield [
+                $candidate->studentProfile->user->name,
+                $candidate->studentProfile->user->student_number,
+                $candidate->project->name,
+                $candidate->project->country,
+                $candidate->project->owner->name,
+                $candidate->pipeline_stage?->label() ?? 'Shortlisted',
+                $candidate->approved_at?->toDateString(),
+                ...array_map(fn (PipelineStage $stage): ?string => $dates[$stage->value] ?? null, PipelineStage::cases()),
+            ];
+        }
+    }
+
+    /**
+     * Candidates still in play whose last recorded step is older than the given number of days.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function stuck(?int $projectId = null, int $days = 14, int $limit = 10): array
+    {
+        $endStages = [PipelineStage::Joined, PipelineStage::Rejected, PipelineStage::Withdrawn];
+        $cutoff = now()->subDays($days)->toDateString();
+
+        return $this->eligible()
+            ->when($projectId !== null, fn (Builder $query) => $query->where('recruiter_project_id', $projectId))
+            ->where(fn (Builder $query) => $query->whereNull('pipeline_stage')->orWhereNotIn('pipeline_stage', array_map(fn (PipelineStage $stage): string => $stage->value, $endStages)))
+            ->with(['project:id,name,country,user_id', 'project.owner:id,name', 'studentProfile.user:id,name,student_number'])
+            ->withMax('stages', 'occurred_on')
+            ->get()
+            ->map(function (RecruiterProjectCandidate $candidate): array {
+                $since = $candidate->stages_max_occurred_on ?? $candidate->approved_at?->toDateString();
+
+                return [...$this->row($candidate), 'since' => $since, 'days' => $since ? (int) now()->startOfDay()->diffInDays($since, true) : null];
+            })
+            ->filter(fn (array $row): bool => $row['since'] !== null && $row['since'] <= $cutoff)
+            ->sortByDesc('days')
+            ->take($limit)
+            ->values()
+            ->all();
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function index(Request $request): array
+    {
+        [$search, $projectId, $stage] = $this->filters($request);
+
+        $paginator = $this->filtered($request)
+            ->with(['project:id,name,country,user_id', 'project.owner:id,name', 'studentProfile.user:id,name,student_number'])
             ->orderByDesc('approved_at')
             ->orderByDesc('id')
             ->paginate(self::PER_PAGE)
@@ -138,6 +211,8 @@ class PipelinePresenter
             ],
             'funnel' => $funnel,
             'projects' => $projects,
+            'stuck' => $this->stuck($projectId),
+            'stuckDays' => 14,
             'withdrawn' => $count(null, PipelineStage::Withdrawn),
             'filterProjects' => RecruiterProject::query()->whereNotNull('finalized_at')->orderBy('name')->get(['id', 'name'])
                 ->map(fn (RecruiterProject $project): array => ['id' => $project->id, 'name' => $project->name])->values(),

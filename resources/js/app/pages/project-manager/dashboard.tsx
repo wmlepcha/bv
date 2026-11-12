@@ -21,6 +21,14 @@ type Props = {
         funnel: { label: string; count: number; conversion: number | null }[];
         projects: ProjectRow[];
         withdrawn: number;
+        stuck: {
+            id: number;
+            name: string;
+            project: string;
+            stage_label: string;
+            days: number;
+        }[];
+        stuckDays: number;
         filterProjects: { id: number; name: string }[];
         project: number | null;
     };
@@ -54,8 +62,7 @@ export default function ProjectManagerDashboard({
                         </h1>
                         <p className="mt-2 text-sm text-muted-foreground">
                             Candidates who reached each stage, across{' '}
-                            {summary.project ? 'one project' : 'every project'}
-                            .
+                            {summary.project ? 'one project' : 'every project'}.
                         </p>
                     </div>
                     <select
@@ -134,6 +141,35 @@ export default function ProjectManagerDashboard({
                             ` ${summary.withdrawn} withdrew along the way.`}
                     </p>
                 </section>
+
+                {summary.stuck.length > 0 && (
+                    <section className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4">
+                        <h2 className="text-sm font-semibold tracking-wide text-muted-foreground uppercase">
+                            Waiting more than {summary.stuckDays} days
+                        </h2>
+                        <ul className="mt-3 flex flex-col gap-2 text-sm">
+                            {summary.stuck.map((row) => (
+                                <li
+                                    key={row.id}
+                                    className="flex items-center justify-between gap-3"
+                                >
+                                    <Link
+                                        href={`${pipelineUrl}/${row.id}`}
+                                        className="min-w-0 truncate font-medium hover:underline"
+                                    >
+                                        {row.name}
+                                        <span className="ml-2 font-normal text-muted-foreground">
+                                            {row.project} · {row.stage_label}
+                                        </span>
+                                    </Link>
+                                    <span className="shrink-0 text-muted-foreground tabular-nums">
+                                        {row.days} days
+                                    </span>
+                                </li>
+                            ))}
+                        </ul>
+                    </section>
+                )}
 
                 <section className="flex flex-col gap-3">
                     <div className="flex items-center justify-between">

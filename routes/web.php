@@ -13,6 +13,7 @@ use App\Http\Controllers\HomeController;
 use App\Http\Controllers\InquiryController;
 use App\Http\Controllers\PaymentInvoiceDownloadController;
 use App\Http\Controllers\Pipeline\CandidatePipelineController;
+use App\Http\Controllers\Pipeline\WaitingForOfferController;
 use App\Http\Controllers\ProjectManager\DashboardController as ProjectManagerDashboardController;
 use App\Http\Controllers\ProjectManager\RobotsController as ProjectManagerRobotsController;
 use App\Http\Controllers\ProjectsController;
@@ -28,7 +29,6 @@ use App\Http\Controllers\RecruitmentManager\DashboardController as RecruitmentMa
 use App\Http\Controllers\RecruitmentManager\InquiryController as RecruitmentManagerInquiryController;
 use App\Http\Controllers\RecruitmentManager\ProjectController as RecruitmentManagerProjectController;
 use App\Http\Controllers\RecruitmentManager\RecruiterController as RecruitmentManagerRecruiterController;
-use App\Http\Controllers\RecruitmentManager\WaitingForOfferController;
 use App\Http\Controllers\ReferralController;
 use App\Http\Controllers\RegistrationPaymentController;
 use App\Http\Controllers\RobotsController;
@@ -76,6 +76,8 @@ Route::domain(config('mis.domain'))->name('mis.')->group(function () {
     Route::middleware(['auth', 'verified', 'role:project_manager'])->group(function () {
         Route::get('/dashboard', ProjectManagerDashboardController::class)->name('dashboard');
 
+        Route::get('/waiting', [WaitingForOfferController::class, 'index'])->name('waiting.index');
+        Route::get('/waiting/export', [WaitingForOfferController::class, 'export'])->name('waiting.export');
         Route::get('/pipeline', [CandidatePipelineController::class, 'index'])->name('pipeline.index');
         Route::get('/pipeline/export', [CandidatePipelineController::class, 'export'])->name('pipeline.export');
         Route::get('/pipeline/{candidate}', [CandidatePipelineController::class, 'show'])->name('pipeline.show');

@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Controllers\RecruitmentManager;
+namespace App\Http\Controllers\Pipeline;
 
 use App\Http\Controllers\Controller;
 use App\Support\WaitingForOfferPresenter;
@@ -9,13 +9,23 @@ use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
+/**
+ * Shared by the MIS (project manager) and the recruitment manager. Only the recruitment manager can open a student's full profile.
+ */
 class WaitingForOfferController extends Controller
 {
     public function index(Request $request, WaitingForOfferPresenter $presenter): Response
     {
-        return Inertia::render('app/recruitment-manager/waiting', [
+        $mis = $request->routeIs('mis.*');
+        $prefix = $mis ? 'mis' : 'recruitment-manager';
+
+        return Inertia::render('app/pipeline/waiting', [
             ...$presenter->index($request),
-            'urls' => ['index' => route('recruitment-manager.waiting.index'), 'export' => route('recruitment-manager.waiting.export')],
+            'urls' => [
+                'index' => route($prefix.'.waiting.index'),
+                'export' => route($prefix.'.waiting.export'),
+                'student' => $mis ? null : url('/recruiter/students'),
+            ],
         ]);
     }
 

@@ -71,4 +71,21 @@ class WaitingForOfferTest extends TestCase
         $this->actingAs(User::factory()->student()->create())
             ->get('/recruitment-manager/waiting')->assertForbidden();
     }
+
+    public function test_project_manager_sees_it_on_the_mis_site_without_profile_links(): void
+    {
+        $this->student(CourseLevel::B1, ['physiotherapist']);
+
+        $this->actingAs(User::factory()->projectManager()->create())
+            ->get('https://'.config('mis.domain').'/waiting')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('app/pipeline/waiting')
+                ->where('total', 1)
+                ->where('urls.student', null)
+                ->where('urls.index', route('mis.waiting.index')));
+
+        $this->actingAs(User::factory()->projectManager()->create())
+            ->get('https://'.config('mis.domain').'/waiting/export')->assertOk();
+    }
 }

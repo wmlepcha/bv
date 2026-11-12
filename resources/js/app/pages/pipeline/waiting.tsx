@@ -20,7 +20,7 @@ type Props = {
     >)[];
     professions: Record<string, string>;
     total: number;
-    urls: { index: string; export: string };
+    urls: { index: string; export: string; student: string | null };
 };
 
 const selectClass =
@@ -187,12 +187,18 @@ export default function Waiting({
                                 {rows.map((row) => (
                                     <tr key={row.id}>
                                         <td className="p-2">
-                                            <Link
-                                                href={`/recruiter/students/${row.id}`}
-                                                className="font-medium hover:underline"
-                                            >
-                                                {row.name}
-                                            </Link>
+                                            {urls.student ? (
+                                                <Link
+                                                    href={`${urls.student}/${row.id}`}
+                                                    className="font-medium hover:underline"
+                                                >
+                                                    {row.name}
+                                                </Link>
+                                            ) : (
+                                                <span className="font-medium">
+                                                    {row.name}
+                                                </span>
+                                            )}
                                             <p className="text-xs text-muted-foreground">
                                                 {row.student_number}
                                             </p>

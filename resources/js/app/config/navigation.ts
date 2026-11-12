@@ -133,6 +133,11 @@ export function getMainNavItems(
                 href: '/pipeline',
                 icon: Route,
             },
+            {
+                title: 'Waiting for offer',
+                href: '/waiting',
+                icon: Hourglass,
+            },
         ];
     }
 

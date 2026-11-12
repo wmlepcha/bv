@@ -29,7 +29,7 @@ class PipelineDemoSeeder extends Seeder
 
         $manager = User::query()->updateOrCreate(
             ['email' => self::EMAIL],
-            User::factory()->projectManager()->make(['name' => 'Demo Project Manager', 'password' => Hash::make('password')])->getAttributes(),
+            User::factory()->projectManager()->make(['email' => self::EMAIL, 'name' => 'Demo Project Manager', 'password' => Hash::make('password')])->getAttributes(),
         );
         $manager->forceFill(['email_verified_at' => now()])->save();
 

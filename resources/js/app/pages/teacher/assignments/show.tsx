@@ -9,6 +9,8 @@ type Props = {
     assignment: AssignmentData;
     canEdit: boolean;
     canDuplicate: boolean;
+    canSaveTemplate?: boolean;
+    canDeleteTemplate?: boolean;
     canGrade: boolean;
     roster: StudentWorkEntry[];
     summary: StudentWorkSummary;

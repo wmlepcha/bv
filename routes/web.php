@@ -51,6 +51,7 @@ use App\Http\Controllers\Teacher\AssignmentController as TeacherAssignmentContro
 use App\Http\Controllers\Teacher\AttendanceController as TeacherAttendanceController;
 use App\Http\Controllers\Teacher\ChatController as TeacherChatController;
 use App\Http\Controllers\Teacher\LeaveRequestController as TeacherLeaveRequestController;
+use App\Http\Controllers\Teacher\LessonPlanController as TeacherLessonPlanController;
 use App\Http\Controllers\Teacher\MaterialController as TeacherMaterialController;
 use App\Http\Controllers\Teacher\StudentLevelController as TeacherStudentLevelController;
 use App\Http\Controllers\TrainingManager\AssignmentController as TrainingManagerAssignmentController;
@@ -59,6 +60,7 @@ use App\Http\Controllers\TrainingManager\BatchController as TrainingManagerBatch
 use App\Http\Controllers\TrainingManager\BatchEnrollmentController as TrainingManagerBatchEnrollmentController;
 use App\Http\Controllers\TrainingManager\CourseFeedbackController as TrainingManagerCourseFeedbackController;
 use App\Http\Controllers\TrainingManager\DashboardController as TrainingManagerDashboardController;
+use App\Http\Controllers\TrainingManager\LessonPlanController as TrainingManagerLessonPlanController;
 use App\Http\Controllers\TrainingManager\LibraryController as TrainingManagerLibraryController;
 use App\Http\Controllers\TrainingManager\StudentLevelController as TrainingManagerStudentLevelController;
 use App\Http\Controllers\TrainingManager\TrainerController as TrainingManagerTrainerController;
@@ -238,6 +240,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/assignments/create', [TeacherAssignmentController::class, 'create'])->name('assignments.create');
         Route::post('/assignments', [TeacherAssignmentController::class, 'store'])->name('assignments.store');
         Route::get('/assignments/{assignment}', [TeacherAssignmentController::class, 'show'])->name('assignments.show');
+        Route::post('/assignments/{assignment}/template', [TeacherAssignmentController::class, 'saveTemplate'])->name('assignments.template.store');
+        Route::delete('/assignments/{assignment}/template', [TeacherAssignmentController::class, 'destroyTemplate'])->name('assignments.template.destroy');
         Route::get('/assignments/{assignment}/duplicate', [TeacherAssignmentController::class, 'duplicateForm'])->name('assignments.duplicate');
         Route::post('/assignments/{assignment}/duplicate', [TeacherAssignmentController::class, 'duplicate'])->name('assignments.duplicate.store');
         Route::get('/assignments/{assignment}/edit', [TeacherAssignmentController::class, 'edit'])->name('assignments.edit');
@@ -255,6 +259,14 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('/materials/files/{file}/share', [TeacherMaterialController::class, 'shareFile'])->name('materials.files.share');
         Route::get('/materials/files/{file}/download', [TeacherMaterialController::class, 'download'])->name('materials.files.download');
         Route::get('/materials/files/{file}/playlist-items', [TeacherMaterialController::class, 'playlistItems'])->name('materials.files.playlist-items');
+
+        Route::get('/lesson-plan', [TeacherLessonPlanController::class, 'index'])->name('lesson-plan.index');
+        Route::get('/lesson-plan/sample', [TeacherLessonPlanController::class, 'sample'])->name('lesson-plan.sample');
+        Route::post('/lesson-plan/batches/{batch}/import', [TeacherLessonPlanController::class, 'import'])->name('lesson-plan.import');
+        Route::post('/lesson-plan/batches/{batch}/entries', [TeacherLessonPlanController::class, 'store'])->name('lesson-plan.store');
+        Route::put('/lesson-plan/entries/{entry}', [TeacherLessonPlanController::class, 'update'])->name('lesson-plan.update');
+        Route::delete('/lesson-plan/entries/{entry}', [TeacherLessonPlanController::class, 'destroy'])->name('lesson-plan.destroy');
+        Route::post('/lesson-plan/entries/{entry}/save', [TeacherLessonPlanController::class, 'save'])->name('lesson-plan.save');
 
         Route::get('/attendance', [TeacherAttendanceController::class, 'index'])->name('attendance.index');
         Route::post('/attendance/batches/{batch}', [TeacherAttendanceController::class, 'store'])->name('attendance.store');
@@ -336,6 +348,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/trainers/{trainer}/edit', [TrainingManagerTrainerController::class, 'edit'])->name('trainers.edit');
         Route::put('/trainers/{trainer}', [TrainingManagerTrainerController::class, 'update'])->name('trainers.update');
         Route::delete('/trainers/{trainer}', [TrainingManagerTrainerController::class, 'destroy'])->name('trainers.destroy');
+
+        Route::get('/lesson-plan', [TrainingManagerLessonPlanController::class, 'index'])->name('lesson-plan.index');
+        Route::put('/lesson-plan/entries/{entry}/remarks', [TrainingManagerLessonPlanController::class, 'remarks'])->name('lesson-plan.remarks');
 
         Route::get('/batches', [TrainingManagerBatchController::class, 'index'])->name('batches.index');
         Route::get('/batches/create', [TrainingManagerBatchController::class, 'create'])->name('batches.create');

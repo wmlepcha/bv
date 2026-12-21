@@ -1,10 +1,11 @@
-import { Link } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { AssignmentAudioPlayer } from '@app/components/assignments/assignment-audio-player';
 import { AssignmentStatusBadge } from '@app/components/assignments/assignment-status-badge';
 import { StudentWorkPage } from '@app/components/assignments/student-work-page';
+import ConfirmDialog from '@app/components/confirm-dialog';
 import type {
     AssignmentData,
     StudentWorkEntry,
@@ -17,6 +18,8 @@ type Props = {
     canEdit: boolean;
     portal: 'teacher' | 'training-manager';
     canDuplicate?: boolean;
+    canSaveTemplate?: boolean;
+    canDeleteTemplate?: boolean;
     canGrade?: boolean;
     roster?: StudentWorkEntry[];
     summary?: StudentWorkSummary;
@@ -29,6 +32,8 @@ export default function AssignmentShow({
     canEdit,
     portal,
     canDuplicate = false,
+    canSaveTemplate = false,
+    canDeleteTemplate = false,
     canGrade = false,
     roster = [],
     summary = {
@@ -42,6 +47,7 @@ export default function AssignmentShow({
         portal === 'teacher'
             ? '/teacher/assignments'
             : '/training-manager/assignments';
+    const [confirmingDelete, setConfirmingDelete] = useState(false);
     const isPublished = assignment.status === 'published';
     const [tab, setTab] = useState<Tab>(
         isPublished ? 'student-work' : 'instructions',
@@ -164,9 +170,7 @@ export default function AssignmentShow({
                                     <div className="mt-3 grid gap-3">
                                         {(section.questions ?? []).map(
                                             (question, index) => (
-                                                <div
-                                                    key={question.id ?? index}
-                                                >
+                                                <div key={question.id ?? index}>
                                                     <p className="text-sm font-medium">
                                                         {index + 1}.{' '}
                                                         {question.prompt}
@@ -191,8 +195,28 @@ export default function AssignmentShow({
                     {canDuplicate && (
                         <Button variant="outline" asChild>
                             <Link href={`${base}/${assignment.id}/duplicate`}>
-                                Duplicate to batch
+                                {assignment.is_template
+                                    ? 'Use template'
+                                    : 'Duplicate to batch'}
                             </Link>
+                        </Button>
+                    )}
+                    {canSaveTemplate && (
+                        <Button
+                            variant="outline"
+                            onClick={() =>
+                                router.post(`${base}/${assignment.id}/template`)
+                            }
+                        >
+                            Save as template
+                        </Button>
+                    )}
+                    {canDeleteTemplate && (
+                        <Button
+                            variant="outline"
+                            onClick={() => setConfirmingDelete(true)}
+                        >
+                            Delete template
                         </Button>
                     )}
                     {canEdit && (
@@ -204,6 +228,17 @@ export default function AssignmentShow({
                     )}
                 </div>
             </div>
+            <ConfirmDialog
+                open={confirmingDelete}
+                onOpenChange={setConfirmingDelete}
+                title="Delete this template?"
+                description="It will be removed from your templates. Assignments already created from it are not affected."
+                confirmLabel="Delete"
+                destructive
+                onConfirm={() =>
+                    router.delete(`${base}/${assignment.id}/template`)
+                }
+            />
         </>
     );
 }

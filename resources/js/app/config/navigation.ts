@@ -12,6 +12,7 @@ import {
     LifeBuoy,
     MessageCircle,
     MessageSquareText,
+    NotebookPen,
     Presentation,
     Route,
     Users,
@@ -114,6 +115,11 @@ export function getMainNavItems(
                 icon: CalendarCheck,
             },
             {
+                title: 'Lesson plan',
+                href: '/training-manager/lesson-plan',
+                icon: NotebookPen,
+            },
+            {
                 title: 'Feedback',
                 href: '/training-manager/feedback',
                 icon: MessageSquareText,
@@ -208,6 +214,11 @@ export function getMainNavItems(
                 title: 'Attendance',
                 href: teacherAttendanceIndex(),
                 icon: CalendarCheck,
+            },
+            {
+                title: 'Lesson plan',
+                href: '/teacher/lesson-plan',
+                icon: NotebookPen,
             },
             {
                 title: 'My Materials',

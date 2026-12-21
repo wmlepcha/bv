@@ -52,6 +52,7 @@ class AssignmentPresenter
             'max_score' => $assignment->max_score,
             'status' => $assignment->status->value,
             'status_label' => $assignment->status->label(),
+            'is_template' => $assignment->is_template,
             'target_type' => $targetType,
             'student_ids' => $studentIds,
             'has_audio' => $assignment->hasAudio(),

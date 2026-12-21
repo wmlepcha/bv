@@ -40,7 +40,11 @@ class AssignmentController extends Controller
         $batchIds = $user->teachingBatches()->pluck('id');
 
         $assignments = Assignment::query()
-            ->whereIn('batch_id', $batchIds)
+            ->withoutGlobalScopes()
+            ->where(fn ($query) => $query
+                ->whereIn('batch_id', $batchIds)
+                ->orWhere(fn ($own) => $own->where('is_template', true)->where('created_by', $user->id)))
+            ->where(fn ($query) => $query->where('is_template', false)->orWhere('created_by', $user->id))
             ->with(['batch', 'creator', 'submissions'])
             ->orderByDesc('created_at')
             ->get()
@@ -56,7 +60,7 @@ class AssignmentController extends Controller
     {
         $status = $request->string('status')->toString();
 
-        return in_array($status, ['published', 'draft'], true)
+        return in_array($status, ['published', 'draft', 'template'], true)
             ? $status
             : 'published';
     }
@@ -97,6 +101,32 @@ class AssignmentController extends Controller
                     ? 'Assignment published.'
                     : 'Draft saved. You can edit and publish later.',
             );
+    }
+
+    public function saveTemplate(Request $request, Assignment $assignment): RedirectResponse
+    {
+        $user = $request->user();
+        abort_unless($user !== null && $user->isTeacher(), 403);
+        abort_unless($assignment->created_by === $user->id && ! $assignment->is_template, 403);
+
+        $this->assignments->saveAsTemplate($user, $assignment);
+
+        return redirect()
+            ->route('teacher.assignments.index', ['status' => 'template'])
+            ->with('success', 'Saved to your templates.');
+    }
+
+    public function destroyTemplate(Request $request, Assignment $assignment): RedirectResponse
+    {
+        $user = $request->user();
+        abort_unless($user !== null && $user->isTeacher(), 403);
+        abort_unless($assignment->is_template && $assignment->created_by === $user->id, 403);
+
+        $assignment->delete();
+
+        return redirect()
+            ->route('teacher.assignments.index', ['status' => 'template'])
+            ->with('success', 'Template deleted.');
     }
 
     public function duplicateForm(Request $request, Assignment $assignment): Response
@@ -153,7 +183,9 @@ class AssignmentController extends Controller
             'assignment' => AssignmentPresenter::assignment($assignment),
             'canEdit' => $canEdit,
             'canDuplicate' => true,
-            'canGrade' => $assignment->created_by === $user->id,
+            'canGrade' => $assignment->created_by === $user->id && ! $assignment->is_template,
+            'canSaveTemplate' => $assignment->created_by === $user->id && ! $assignment->is_template,
+            'canDeleteTemplate' => $assignment->is_template && $assignment->created_by === $user->id,
             ...AssignmentPresenter::studentWork($assignment),
         ]);
     }

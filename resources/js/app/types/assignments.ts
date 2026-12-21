@@ -68,6 +68,7 @@ export type AssignmentData = {
     max_score: number;
     status: AssignmentStatus;
     status_label: string;
+    is_template?: boolean;
     target_type: 'batch' | 'student';
     student_ids: number[];
     has_audio: boolean;

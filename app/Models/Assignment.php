@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\AssignmentStatus;
 use Database\Factories\AssignmentFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -20,6 +21,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $due_at
  * @property int $max_score
  * @property AssignmentStatus $status
+ * @property bool $is_template
  * @property string|null $audio_disk
  * @property string|null $audio_path
  * @property string|null $audio_original_name
@@ -47,6 +49,7 @@ class Assignment extends Model
         'due_at',
         'max_score',
         'status',
+        'is_template',
         'audio_disk',
         'audio_path',
         'audio_original_name',
@@ -65,9 +68,24 @@ class Assignment extends Model
             'due_at' => 'datetime',
             'max_score' => 'integer',
             'status' => AssignmentStatus::class,
+            'is_template' => 'boolean',
             'published_at' => 'datetime',
             'approved_at' => 'datetime',
         ];
+    }
+
+    /**
+     * Saved templates are private to their creator and hidden from every
+     * normal assignment query unless the scope is lifted explicitly.
+     */
+    protected static function booted(): void
+    {
+        static::addGlobalScope('notTemplate', fn (Builder $query) => $query->where('assignments.is_template', false));
+    }
+
+    public function resolveRouteBinding($value, $field = null): ?Model
+    {
+        return $this->withoutGlobalScopes()->where($field ?? $this->getRouteKeyName(), $value)->first();
     }
 
     public function batch(): BelongsTo

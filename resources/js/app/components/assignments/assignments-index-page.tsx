@@ -3,10 +3,10 @@ import { useEffect, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { AssignmentCard } from '@app/components/assignments/assignment-card';
-import type { AssignmentData, AssignmentStatus } from '@app/types/assignments';
+import type { AssignmentData } from '@app/types/assignments';
 import { PrivateSeoHead } from '@shared/components/seo-head';
 
-export type AssignmentListTab = 'published' | 'draft';
+export type AssignmentListTab = 'published' | 'draft' | 'template';
 
 type Props = {
     assignments: AssignmentData[];
@@ -18,9 +18,21 @@ type Props = {
 const TABS: { value: AssignmentListTab; label: string }[] = [
     { value: 'published', label: 'Published' },
     { value: 'draft', label: 'Drafts' },
+    { value: 'template', label: 'My templates' },
 ];
 
-function matchesTab(status: AssignmentStatus, tab: AssignmentListTab): boolean {
+function matchesTab(
+    { status, is_template }: Pick<AssignmentData, 'status' | 'is_template'>,
+    tab: AssignmentListTab,
+): boolean {
+    if (tab === 'template') {
+        return is_template === true;
+    }
+
+    if (is_template) {
+        return false;
+    }
+
     if (tab === 'published') {
         return status === 'published';
     }
@@ -35,6 +47,10 @@ function matchesTab(status: AssignmentStatus, tab: AssignmentListTab): boolean {
 function emptyMessage(tab: AssignmentListTab): string {
     if (tab === 'published') {
         return 'No published assignments yet.';
+    }
+
+    if (tab === 'template') {
+        return 'No templates yet. Open an assignment and choose "Save as template".';
     }
 
     return 'No draft assignments yet.';
@@ -65,11 +81,12 @@ export default function AssignmentsIndex({
         const tally: Record<AssignmentListTab, number> = {
             published: 0,
             draft: 0,
+            template: 0,
         };
 
         for (const assignment of assignments) {
             for (const entry of TABS) {
-                if (matchesTab(assignment.status, entry.value)) {
+                if (matchesTab(assignment, entry.value)) {
                     tally[entry.value] += 1;
                 }
             }
@@ -79,7 +96,7 @@ export default function AssignmentsIndex({
     }, [assignments]);
 
     const visibleAssignments = useMemo(
-        () => assignments.filter((assignment) => matchesTab(assignment.status, tab)),
+        () => assignments.filter((assignment) => matchesTab(assignment, tab)),
         [assignments, tab],
     );
 

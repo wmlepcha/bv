@@ -42,6 +42,10 @@ class AssignmentService
 
     public function actorCanViewAssignment(User $actor, Assignment $assignment): bool
     {
+        if ($assignment->is_template) {
+            return $assignment->created_by === $actor->id;
+        }
+
         if ($actor->isTrainingManager()) {
             $assignment->loadMissing('creator');
 
@@ -309,6 +313,24 @@ class AssignmentService
 
             return $assignment->fresh(['sections.questions', 'questions', 'targets', 'batch']);
         });
+    }
+
+    /**
+     * Snapshot an assignment into a private, batch-less-to-students template.
+     */
+    public function saveAsTemplate(User $actor, Assignment $source): Assignment
+    {
+        $template = $this->duplicate($actor, $source, $source->batch, [
+            'title' => $source->title,
+            'instructions' => $source->instructions,
+            'target_type' => 'batch',
+            'publish' => false,
+            'sections' => $this->sectionsPayloadFromAssignment($source),
+        ]);
+
+        $template->forceFill(['is_template' => true])->save();
+
+        return $template;
     }
 
     /**

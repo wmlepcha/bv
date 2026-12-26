@@ -5,6 +5,7 @@ namespace Tests\Feature\Lesson;
 use App\Enums\LessonPlanStatus;
 use App\Models\Batch;
 use App\Models\LessonPlanEntry;
+use App\Models\LessonPlanTemplate;
 use App\Models\User;
 use App\Notifications\LessonPlanRemarksAdded;
 use App\Notifications\LessonPlanUpdated;
@@ -81,31 +82,69 @@ class LessonPlanTest extends TestCase
         $this->actingAs($teacher)->delete(route('teacher.lesson-plan.destroy', $entry))->assertForbidden();
     }
 
-    public function test_saved_rows_are_private_copies_without_dates_or_remarks(): void
+    public function test_saved_plan_keeps_only_chapter_and_methodology_and_can_be_reused(): void
     {
         [$teacher, $batch] = $this->teacherWithBatch();
-        $entry = LessonPlanEntry::factory()->create([
+        LessonPlanEntry::factory()->count(2)->create([
             'batch_id' => $batch->id,
             'created_by' => $teacher->id,
             'manager_remarks' => 'Slow down',
+            'trainer_notes' => 'Private',
         ]);
 
-        $this->actingAs($teacher)->post(route('teacher.lesson-plan.save', $entry))->assertRedirect();
+        $this->actingAs($teacher)->post(route('teacher.lesson-plan.templates.store', $batch))->assertRedirect();
 
-        $saved = LessonPlanEntry::query()->whereNull('batch_id')->firstOrFail();
-        $this->assertSame($entry->chapter_details, $saved->chapter_details);
-        $this->assertNull($saved->planned_dates);
-        $this->assertNull($saved->manager_remarks);
+        $template = LessonPlanTemplate::query()->firstOrFail();
+        $this->assertCount(2, $template->chapters);
+        $this->assertSame(['chapter_details', 'methodology'], array_keys($template->chapters[0]));
+
+        $other = Batch::factory()->create(['teacher_id' => $teacher->id]);
+        $this->actingAs($teacher)->post(route('teacher.lesson-plan.templates.use', [$other, $template]))->assertRedirect();
+
+        $copied = $other->lessonPlanEntries()->orderBy('sort_order')->get();
+        $this->assertCount(2, $copied);
+        $this->assertNull($copied[0]->planned_dates);
+        $this->assertNull($copied[0]->trainer_notes);
+        $this->assertNull($copied[0]->manager_remarks);
 
         $this->actingAs($teacher)
             ->get(route('teacher.lesson-plan.index'))
-            ->assertInertia(fn ($page) => $page->has('saved', 1)->has('entries', 1));
+            ->assertInertia(fn ($page) => $page->has('templates', 1));
+    }
 
+    public function test_main_page_lists_batches_with_progress_and_each_batch_opens_its_plan(): void
+    {
+        [$teacher, $batch] = $this->teacherWithBatch();
+        LessonPlanEntry::factory()->create(['batch_id' => $batch->id, 'created_by' => $teacher->id, 'completion_status' => LessonPlanStatus::Completed, 'manager_remarks' => 'Good']);
+        LessonPlanEntry::factory()->create(['batch_id' => $batch->id, 'created_by' => $teacher->id, 'completion_status' => null, 'manager_remarks' => null]);
+
+        $this->actingAs($teacher)->get(route('teacher.lesson-plan.index'))
+            ->assertInertia(fn ($page) => $page->component('app/teacher/lesson-plan/index')
+                ->where('batches.0.total', 2)->where('batches.0.completed', 1)->where('batches.0.with_remarks', 1));
+
+        $this->actingAs($teacher)->get(route('teacher.lesson-plan.index', ['batch' => $batch->id]))
+            ->assertRedirect(route('teacher.lesson-plan.show', $batch));
+
+        $this->actingAs($teacher)->get(route('teacher.lesson-plan.show', $batch))
+            ->assertInertia(fn ($page) => $page->component('app/teacher/lesson-plan/show')->has('entries', 2)->where('selectedBatchId', $batch->id));
+
+        $this->actingAs(User::factory()->teacher()->create())
+            ->get(route('teacher.lesson-plan.show', $batch))->assertForbidden();
+    }
+
+    public function test_saved_plans_are_private_and_need_chapters(): void
+    {
+        [$teacher, $batch] = $this->teacherWithBatch();
+        $this->actingAs($teacher)->post(route('teacher.lesson-plan.templates.store', $batch))->assertStatus(422);
+
+        $template = LessonPlanTemplate::factory()->create(['user_id' => $teacher->id]);
         $other = User::factory()->teacher()->create();
-        $this->actingAs($other)
-            ->get(route('teacher.lesson-plan.index'))
-            ->assertInertia(fn ($page) => $page->has('saved', 0));
-        $this->actingAs($other)->delete(route('teacher.lesson-plan.destroy', $saved))->assertForbidden();
+        $otherBatch = Batch::factory()->create(['teacher_id' => $other->id]);
+
+        $this->actingAs($other)->post(route('teacher.lesson-plan.templates.use', [$otherBatch, $template]))->assertForbidden();
+        $this->actingAs($other)->delete(route('teacher.lesson-plan.templates.destroy', $template))->assertForbidden();
+        $this->actingAs($teacher)->delete(route('teacher.lesson-plan.templates.destroy', $template))->assertRedirect();
+        $this->assertDatabaseCount('lesson_plan_templates', 0);
     }
 
     public function test_training_manager_sees_plans_and_leaves_remarks_only(): void
@@ -148,14 +187,14 @@ class LessonPlanTest extends TestCase
         Notification::assertNotSentTo($teacher, LessonPlanUpdated::class);
     }
 
-    public function test_saving_a_row_for_reuse_does_not_notify(): void
+    public function test_saving_a_plan_for_reuse_does_not_notify(): void
     {
         Notification::fake();
         [$teacher, $batch] = $this->teacherWithBatch();
         User::factory()->trainingManager()->create();
         $entry = LessonPlanEntry::factory()->create(['batch_id' => $batch->id, 'created_by' => $teacher->id]);
 
-        $this->actingAs($teacher)->post(route('teacher.lesson-plan.save', $entry));
+        $this->actingAs($teacher)->post(route('teacher.lesson-plan.templates.store', $batch));
 
         Notification::assertNothingSent();
     }
@@ -205,6 +244,26 @@ class LessonPlanTest extends TestCase
         $this->assertSame('031835', $sheet->getStyle('A1')->getFill()->getStartColor()->getRGB());
         $this->assertSame('A3', $sheet->getFreezePane());
         $this->assertSame(46.0, $sheet->getColumnDimension('B')->getWidth());
+    }
+
+    public function test_teacher_exports_their_batch_plan_but_not_anothers(): void
+    {
+        [$teacher, $batch] = $this->teacherWithBatch();
+        foreach (['Chapter A', 'Chapter B'] as $i => $title) {
+            LessonPlanEntry::factory()->create(['batch_id' => $batch->id, 'created_by' => $teacher->id, 'chapter_details' => $title, 'sort_order' => $i]);
+        }
+
+        $response = $this->actingAs($teacher)->get(route('teacher.lesson-plan.export', $batch))->assertOk();
+        $path = tempnam(sys_get_temp_dir(), 'lp').'.xlsx';
+        file_put_contents($path, $response->streamedContent());
+        $rows = IOFactory::load($path)->getActiveSheet()->toArray();
+        unlink($path);
+
+        $this->assertSame('Chapter A', $rows[1][1]);
+        $this->assertSame('Chapter B', $rows[2][1]);
+
+        $this->actingAs(User::factory()->teacher()->create())
+            ->get(route('teacher.lesson-plan.export', $batch))->assertForbidden();
     }
 
     public function test_xlsx_import_works_and_skips_the_sample_row(): void

@@ -7,26 +7,26 @@ import { ProgramsSection } from '@marketing/components/programs-section';
 import { RecruitersSection } from '@marketing/components/recruiters-section';
 import { ServicesSection } from '@marketing/components/services-section';
 import { useInquiryModal } from '@marketing/hooks/use-inquiry-modal';
-import { buildHomeJsonLd } from '@marketing/seo/json-ld';
+import { usePublicSiteTool } from '@marketing/hooks/use-public-site-tool';
 import type { HomePageProps } from '@marketing/types/home-page';
 import { SeoHead } from '@shared/components/seo-head';
 
 export default function Home() {
     const { open, initialRole, openModal, onOpenChange } = useInquiryModal();
-    const { appUrl, seo, homePage } = usePage<{ homePage: HomePageProps }>().props;
+    const { homePage, homeJsonLd, homeDescription } = usePage<{
+        homePage: HomePageProps;
+        homeJsonLd: Record<string, unknown>;
+        homeDescription: string;
+    }>().props;
+    usePublicSiteTool(homePage);
 
     return (
         <>
             <SeoHead
                 title={homePage.seo.title}
-                description={homePage.seo.description}
+                description={homeDescription}
                 canonical="/"
-                jsonLd={buildHomeJsonLd({
-                    appUrl,
-                    siteName: seo.siteName,
-                    description: homePage.seo.description,
-                    logoUrl: `${appUrl}${seo.defaultOgImage}`,
-                })}
+                jsonLd={homeJsonLd}
             />
             <ScrollProgressIndicator />
             <main>

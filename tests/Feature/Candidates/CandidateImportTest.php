@@ -112,6 +112,20 @@ class CandidateImportTest extends TestCase
         $this->assertCount(1, $result['skipped']);
     }
 
+    public function test_import_accepts_nepal_and_bhutan_with_international_phone_numbers(): void
+    {
+        $path = $this->writeSpreadsheetWithHeaders(['last_name', 'first_name', 'email', 'state', 'special_id', 'registration_year', 'mobile_whatsapp'], [
+            ['Dorji', 'Tandin', 'tandin@import.test', 'Bhutan', 'COI', '2024', '+97517123456'],
+            ['Sherpa', 'Pema', 'pema@import.test', 'Nepal', 'COI', '2024', '+9779812345678'],
+        ]);
+
+        $result = app(CandidateImportService::class)->import($path);
+
+        $this->assertCount(2, $result['created']);
+        $this->assertSame('BT-COI-2024-01', $result['created'][0]['candidate_id']);
+        $this->assertSame('NP-COI-2024-01', $result['created'][1]['candidate_id']);
+    }
+
     public function test_import_rejects_invalid_state(): void
     {
         $path = $this->writeSpreadsheet([

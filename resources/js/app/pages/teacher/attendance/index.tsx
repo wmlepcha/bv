@@ -179,12 +179,12 @@ export default function AttendanceIndex({
     return (
         <>
             <PrivateSeoHead title="Attendance" />
-            <div className="mx-auto flex max-w-2xl flex-col gap-6 p-2 sm:px-4">
+            <div className="mx-auto flex max-w-2xl flex-col gap-4 p-2 sm:gap-6 sm:px-4 [&>*]:min-w-0">
                 <div>
-                    <h1 className="text-2xl font-semibold tracking-tight">
+                    <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
                         Attendance
                     </h1>
-                    <p className="mt-1 text-sm text-muted-foreground">
+                    <p className="mt-0.5 text-xs text-muted-foreground sm:mt-1 sm:text-sm">
                         Start a class and students scan the QR code.
                     </p>
                 </div>
@@ -203,12 +203,12 @@ export default function AttendanceIndex({
                                 return (
                                     <div
                                         key={batch.id}
-                                        className="flex w-[78%] shrink-0 snap-start flex-col gap-4 rounded-3xl border border-border bg-card p-4 sm:w-auto"
+                                        className="flex w-[72%] shrink-0 snap-start flex-col gap-3 rounded-2xl border border-border bg-card p-3 sm:w-auto sm:gap-4 sm:rounded-3xl sm:p-4"
                                     >
                                         <div className="flex items-start justify-between gap-3">
                                             <span
                                                 className={cn(
-                                                    'flex size-11 items-center justify-center rounded-2xl text-base font-bold text-white',
+                                                    'flex size-9 items-center justify-center rounded-xl text-sm font-bold text-white sm:size-11 sm:rounded-2xl sm:text-base',
                                                     LEVEL_COLORS[batch.level] ??
                                                         'bg-slate-600',
                                                 )}
@@ -241,7 +241,7 @@ export default function AttendanceIndex({
                                             variant={
                                                 live ? 'outline' : 'default'
                                             }
-                                            className="h-9 w-fit rounded-full px-5"
+                                            className="h-9 w-full rounded-full px-5 sm:w-fit"
                                             onClick={() =>
                                                 live
                                                     ? router.visit(
@@ -289,8 +289,8 @@ export default function AttendanceIndex({
                             </p>
                         ) : (
                             <>
-                                <div className="flex items-center gap-4 rounded-2xl border border-border bg-card p-4">
-                                    <Ring value={average(students)} size={64} />
+                                <div className="flex items-center gap-3 rounded-2xl border border-border bg-card p-3 sm:gap-4 sm:p-4">
+                                    <Ring value={average(students)} size={56} />
                                     <div className="min-w-0">
                                         <p className="font-semibold">
                                             {selected.name}
@@ -313,7 +313,7 @@ export default function AttendanceIndex({
                                     {students.map((student) => (
                                         <li
                                             key={student.student_id}
-                                            className="px-4 py-3"
+                                            className="px-3 py-2.5 sm:px-4 sm:py-3"
                                         >
                                             <div className="flex items-center gap-3">
                                                 <InitialsAvatar
@@ -324,7 +324,10 @@ export default function AttendanceIndex({
                                                         {student.name}
                                                     </p>
                                                     <p className="text-xs text-muted-foreground">
-                                                        Overall
+                                                        {student.overall ===
+                                                        null
+                                                            ? 'No classes yet'
+                                                            : 'Overall'}
                                                     </p>
                                                 </div>
                                                 <span
@@ -342,70 +345,71 @@ export default function AttendanceIndex({
                                                         : `${student.overall}%`}
                                                 </span>
                                             </div>
-                                            {student.months.length > 0 && (
-                                                <ol className="mt-3 grid grid-cols-3 gap-x-3 gap-y-3 border-t border-border pt-3">
-                                                    {student.months.map(
-                                                        (month) => (
-                                                            <li
-                                                                key={
-                                                                    month.index
-                                                                }
-                                                            >
-                                                                <p className="flex items-center gap-1 text-[11px] text-muted-foreground">
-                                                                    Month{' '}
-                                                                    {
+                                            {student.overall !== null &&
+                                                student.months.length > 0 && (
+                                                    <ol className="mt-2 grid grid-cols-3 gap-x-3 gap-y-2 border-t border-border pt-2 sm:mt-3 sm:gap-y-3 sm:pt-3">
+                                                        {student.months.map(
+                                                            (month) => (
+                                                                <li
+                                                                    key={
                                                                         month.index
                                                                     }
-                                                                    {month.is_current && (
-                                                                        <span className="rounded-full bg-brand-cool/15 px-1.5 text-[10px] font-medium text-brand-cool">
-                                                                            now
-                                                                        </span>
-                                                                    )}
-                                                                </p>
-                                                                <p
-                                                                    className={cn(
-                                                                        'mt-0.5 text-sm font-medium tabular-nums',
-                                                                        low(
-                                                                            month.percentage,
-                                                                        ) &&
-                                                                            'text-amber-600',
-                                                                        month.percentage ===
-                                                                            null &&
-                                                                            'text-muted-foreground',
-                                                                    )}
                                                                 >
-                                                                    {month.percentage ===
-                                                                    null
-                                                                        ? '–'
-                                                                        : `${month.percentage}%`}
-                                                                </p>
-                                                                <p className="text-[11px] text-muted-foreground tabular-nums">
-                                                                    {countedClasses(
-                                                                        month,
-                                                                    ) === 0
-                                                                        ? 'no classes'
-                                                                        : `${month.attended}/${countedClasses(month)} classes`}
-                                                                </p>
-                                                                <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-muted">
-                                                                    <div
+                                                                    <p className="flex items-center gap-1 text-[11px] text-muted-foreground">
+                                                                        Month{' '}
+                                                                        {
+                                                                            month.index
+                                                                        }
+                                                                        {month.is_current && (
+                                                                            <span className="rounded-full bg-brand-cool/15 px-1.5 text-[10px] font-medium text-brand-cool">
+                                                                                now
+                                                                            </span>
+                                                                        )}
+                                                                    </p>
+                                                                    <p
                                                                         className={cn(
-                                                                            'h-full rounded-full',
+                                                                            'mt-0.5 text-sm font-medium tabular-nums',
                                                                             low(
                                                                                 month.percentage,
-                                                                            )
-                                                                                ? 'bg-amber-500'
-                                                                                : 'bg-brand-cool',
+                                                                            ) &&
+                                                                                'text-amber-600',
+                                                                            month.percentage ===
+                                                                                null &&
+                                                                                'text-muted-foreground',
                                                                         )}
-                                                                        style={{
-                                                                            width: `${month.percentage ?? 0}%`,
-                                                                        }}
-                                                                    />
-                                                                </div>
-                                                            </li>
-                                                        ),
-                                                    )}
-                                                </ol>
-                                            )}
+                                                                    >
+                                                                        {month.percentage ===
+                                                                        null
+                                                                            ? '–'
+                                                                            : `${month.percentage}%`}
+                                                                    </p>
+                                                                    <p className="text-[11px] text-muted-foreground tabular-nums">
+                                                                        {countedClasses(
+                                                                            month,
+                                                                        ) === 0
+                                                                            ? 'no classes'
+                                                                            : `${month.attended}/${countedClasses(month)}`}
+                                                                    </p>
+                                                                    <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-muted">
+                                                                        <div
+                                                                            className={cn(
+                                                                                'h-full rounded-full',
+                                                                                low(
+                                                                                    month.percentage,
+                                                                                )
+                                                                                    ? 'bg-amber-500'
+                                                                                    : 'bg-brand-cool',
+                                                                            )}
+                                                                            style={{
+                                                                                width: `${month.percentage ?? 0}%`,
+                                                                            }}
+                                                                        />
+                                                                    </div>
+                                                                </li>
+                                                            ),
+                                                        )}
+                                                    </ol>
+                                                )}
                                         </li>
                                     ))}
                                 </Group>

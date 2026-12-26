@@ -9,11 +9,7 @@ export type AssignmentQuestionType =
     | 'link';
 
 export type AssignmentStatus =
-    | 'draft'
-    | 'pending_approval'
-    | 'rejected'
-    | 'published'
-    | 'archived';
+    'draft' | 'pending_approval' | 'rejected' | 'published' | 'archived';
 
 export type AssignmentQuestion = {
     id?: number;
@@ -65,6 +61,7 @@ export type AssignmentData = {
     title: string;
     instructions: string | null;
     due_at: string | null;
+    time_limit_minutes?: number | null;
     max_score: number;
     status: AssignmentStatus;
     status_label: string;
@@ -100,6 +97,7 @@ export type AssignmentSubmissionData = {
     student: { id: number; name: string; email: string };
     status: 'submitted' | 'graded';
     submitted_at: string;
+    timed_out?: boolean;
     auto_score: number | null;
     final_score: number | null;
     score_overridden: boolean;
@@ -134,10 +132,14 @@ export type StudentOption = {
 };
 
 export type StudentWorkEntry = {
-    student: StudentOption;
+    student: StudentOption & {
+        avatar_url?: string | null;
+        avatar_animal?: string | null;
+    };
     status: 'assigned' | 'submitted' | 'graded';
     status_label: string;
     is_late: boolean;
+    timed_out?: boolean;
     submission_id: number | null;
     submitted_at: string | null;
     final_score: number | null;
@@ -187,3 +189,9 @@ export function isMediaFileType(
 export function isMediaItemType(type: AssignmentQuestionType): boolean {
     return isMediaFileType(type) || type === 'link';
 }
+
+/** A question saved in the trainer's private question bank. */
+export type BankQuestion = AssignmentQuestion & {
+    bank_id: number;
+    saved_at: string | null;
+};

@@ -202,7 +202,7 @@ class AssignmentQuestionMediaService
             return false;
         }
 
-        return (bool) preg_match('#^assignments/\d+/questions/[^/]+$#', $path);
+        return (bool) preg_match('#^assignments/(\d+|bank-\d+)/questions/[^/]+$#', $path);
     }
 
     /**

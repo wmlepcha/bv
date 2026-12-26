@@ -49,6 +49,7 @@ class AssignmentPresenter
             'title' => $assignment->title,
             'instructions' => $assignment->instructions,
             'due_at' => $assignment->due_at?->toIso8601String(),
+            'time_limit_minutes' => $assignment->time_limit_minutes,
             'max_score' => $assignment->max_score,
             'status' => $assignment->status->value,
             'status_label' => $assignment->status->label(),
@@ -195,6 +196,7 @@ class AssignmentPresenter
             ],
             'status' => $submission->status->value,
             'submitted_at' => $submission->submitted_at->toIso8601String(),
+            'timed_out' => $submission->timed_out,
             'auto_score' => $submission->auto_score,
             'final_score' => $submission->final_score,
             'score_overridden' => $submission->score_overridden,
@@ -251,7 +253,7 @@ class AssignmentPresenter
         $students = User::query()
             ->whereIn('id', $studentIds)
             ->orderBy('name')
-            ->get(['id', 'name', 'email']);
+            ->get(['id', 'name', 'email', 'avatar_path', 'avatar_animal']);
 
         $submissions = AssignmentSubmission::query()
             ->where('assignment_id', $assignment->id)
@@ -268,6 +270,8 @@ class AssignmentPresenter
                         'id' => $student->id,
                         'name' => $student->name,
                         'email' => $student->email,
+                        'avatar_url' => $student->avatarUrl(),
+                        'avatar_animal' => $student->avatarAnimal()->value,
                     ],
                     'status' => 'assigned',
                     'status_label' => 'Assigned',
@@ -288,10 +292,13 @@ class AssignmentPresenter
                     'id' => $student->id,
                     'name' => $student->name,
                     'email' => $student->email,
+                    'avatar_url' => $student->avatarUrl(),
+                    'avatar_animal' => $student->avatarAnimal()->value,
                 ],
                 'status' => $isGraded ? 'graded' : 'submitted',
                 'status_label' => $isGraded ? 'Graded' : 'Turned in',
                 'is_late' => $isLate,
+                'timed_out' => $submission->timed_out,
                 'submission_id' => $submission->id,
                 'submitted_at' => $submission->submitted_at->toIso8601String(),
                 'final_score' => $submission->final_score,

@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Rules\TurnstileToken;
 use App\Services\StudentNumberGenerator;
 use App\Support\IndianStates;
+use App\Support\InternationalCountries;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Http\RedirectResponse;
@@ -40,6 +41,7 @@ class StudentRegistrationController extends Controller
             'turnstileSiteKey' => config('services.turnstile.site_key'),
             'formToken' => Crypt::encryptString((string) now()->timestamp),
             'states' => IndianStates::names(),
+            'countries' => InternationalCountries::names(),
             'purposes' => collect(RegistrationPurpose::cases())
                 ->map(fn (RegistrationPurpose $purpose): array => [
                     'value' => $purpose->value,
@@ -47,13 +49,8 @@ class StudentRegistrationController extends Controller
                 ])
                 ->values()
                 ->all(),
-            'specialIds' => collect(SpecialId::cases())
-                ->map(fn (SpecialId $id): array => [
-                    'value' => $id->value,
-                    'label' => $id->label(),
-                ])
-                ->values()
-                ->all(),
+            'specialIds' => SpecialId::choices(SpecialId::forIndian()),
+            'internationalSpecialIds' => SpecialId::choices(SpecialId::forInternational()),
         ]);
     }
 
@@ -68,15 +65,25 @@ class StudentRegistrationController extends Controller
             'last_name' => ['required', 'string', 'max:255', 'regex:/^[\p{L}\s\'.\-]+$/u', 'not_regex:/[<>]/'],
             'email' => ['required', 'string', 'email', 'max:255', Rule::unique(User::class)],
             'password' => $this->passwordRules(),
-            'state' => ['required', 'string', Rule::in(IndianStates::names())],
-            'special_id' => ['required', 'string', Rule::enum(SpecialId::class)],
+            'student_type' => ['nullable', 'string', Rule::in(['indian', 'international'])],
+            'state' => [Rule::requiredIf(($input['student_type'] ?? 'indian') === 'indian'), 'nullable', 'string', Rule::in(IndianStates::names())],
+            'country' => [Rule::requiredIf(($input['student_type'] ?? null) === 'international'), 'nullable', 'string', Rule::in(InternationalCountries::names())],
+            'other_country' => [Rule::requiredIf(($input['country'] ?? null) === 'Other'), 'nullable', 'string', 'max:100', 'regex:/^[\p{L}\s\'.\-]+$/u'],
+            'special_id' => ['required', 'string', Rule::in(array_map(
+                fn (SpecialId $id): string => $id->value,
+                ($input['student_type'] ?? 'indian') === 'international' ? SpecialId::forInternational() : SpecialId::forIndian(),
+            ))],
             'registration_purpose' => ['required', 'string', Rule::enum(RegistrationPurpose::class)],
             'cf-turnstile-response' => filled(config('services.turnstile.secret')) ? ['required', new TurnstileToken] : [],
         ], [
             'cf-turnstile-response.required' => 'Please complete the security check and try again.',
         ])->validate();
 
-        $stateCode = IndianStates::codeForName($input['state']);
+        $stateCode = ($input['student_type'] ?? 'indian') === 'international'
+            ? InternationalCountries::codeForName($input['country'])
+            : IndianStates::codeForName($input['state']);
+        $isInternational = ($input['student_type'] ?? 'indian') === 'international';
+        $countryName = ! $isInternational ? null : ($input['country'] === 'Other' ? trim($input['other_country']) : $input['country']);
         $specialId = SpecialId::from($input['special_id']);
         $registrationYear = (int) now()->format('Y');
 
@@ -94,6 +101,7 @@ class StudentRegistrationController extends Controller
         $user->forceFill([
             'role' => UserRole::Student,
             'state_code' => $stateCode,
+            'country_name' => $countryName,
             'special_id' => $specialId,
             'registration_year' => $registrationYear,
             'student_number' => $this->studentNumberGenerator->generate(

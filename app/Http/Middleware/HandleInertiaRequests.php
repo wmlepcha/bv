@@ -31,6 +31,16 @@ class HandleInertiaRequests extends Middleware
         return parent::version($request);
     }
 
+    public function handle(Request $request, \Closure $next)
+    {
+        $response = parent::handle($request, $next);
+        if ($request->is('/')) {
+            $response->setVary(['Accept', 'X-Inertia'], false);
+        }
+
+        return $response;
+    }
+
     /**
      * Define the props that are shared by default.
      *

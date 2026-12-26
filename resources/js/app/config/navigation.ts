@@ -3,6 +3,7 @@ import {
     CalendarCheck,
     BookOpen,
     Briefcase,
+    ClipboardCheck,
     ClipboardList,
     FileUser,
     FolderOpen,
@@ -120,6 +121,11 @@ export function getMainNavItems(
                 icon: NotebookPen,
             },
             {
+                title: 'Test scores',
+                href: '/training-manager/test-scores',
+                icon: ClipboardCheck,
+            },
+            {
                 title: 'Feedback',
                 href: '/training-manager/feedback',
                 icon: MessageSquareText,
@@ -219,6 +225,11 @@ export function getMainNavItems(
                 title: 'Lesson plan',
                 href: '/teacher/lesson-plan',
                 icon: NotebookPen,
+            },
+            {
+                title: 'Test scores',
+                href: '/teacher/test-scores',
+                icon: ClipboardCheck,
             },
             {
                 title: 'My Materials',

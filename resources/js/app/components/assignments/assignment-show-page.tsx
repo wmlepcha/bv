@@ -58,7 +58,14 @@ export default function AssignmentShow({
     return (
         <>
             <PrivateSeoHead title={assignment.title} />
-            <div className="mx-auto flex max-w-3xl flex-col gap-6 p-2 sm:px-4">
+            <div
+                className={cn(
+                    'mx-auto flex flex-col gap-6 p-2 sm:px-4',
+                    tab === 'student-work' && showStudentWork
+                        ? 'max-w-5xl'
+                        : 'max-w-3xl',
+                )}
+            >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
                         <h1 className="text-2xl font-semibold">
@@ -76,7 +83,7 @@ export default function AssignmentShow({
 
                 {showStudentWork && (
                     <div
-                        className="flex gap-1 border-b border-border"
+                        className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1 sm:flex sm:rounded-none sm:border-b sm:border-border sm:bg-transparent sm:p-0"
                         role="tablist"
                     >
                         <button
@@ -84,10 +91,10 @@ export default function AssignmentShow({
                             role="tab"
                             aria-selected={tab === 'student-work'}
                             className={cn(
-                                'border-b-2 px-4 py-2 text-sm font-medium transition',
+                                'rounded-lg px-4 py-2 text-sm font-medium transition sm:rounded-none sm:border-b-2',
                                 tab === 'student-work'
-                                    ? 'border-primary text-foreground'
-                                    : 'border-transparent text-muted-foreground hover:text-foreground',
+                                    ? 'bg-background text-foreground shadow-sm sm:border-primary sm:bg-transparent sm:shadow-none'
+                                    : 'text-muted-foreground hover:text-foreground sm:border-transparent',
                             )}
                             onClick={() => setTab('student-work')}
                         >
@@ -98,10 +105,10 @@ export default function AssignmentShow({
                             role="tab"
                             aria-selected={tab === 'instructions'}
                             className={cn(
-                                'border-b-2 px-4 py-2 text-sm font-medium transition',
+                                'rounded-lg px-4 py-2 text-sm font-medium transition sm:rounded-none sm:border-b-2',
                                 tab === 'instructions'
-                                    ? 'border-primary text-foreground'
-                                    : 'border-transparent text-muted-foreground hover:text-foreground',
+                                    ? 'bg-background text-foreground shadow-sm sm:border-primary sm:bg-transparent sm:shadow-none'
+                                    : 'text-muted-foreground hover:text-foreground sm:border-transparent',
                             )}
                             onClick={() => setTab('instructions')}
                         >
@@ -191,9 +198,12 @@ export default function AssignmentShow({
                     </>
                 )}
 
-                <div className="flex flex-wrap gap-2">
+                <div className="grid grid-cols-3 gap-1.5 sm:flex sm:flex-wrap sm:gap-2 [&>*]:max-sm:h-auto [&>*]:max-sm:min-h-10 [&>*]:max-sm:rounded-xl [&>*]:max-sm:px-2 [&>*]:max-sm:py-1.5 [&>*]:max-sm:text-xs [&>*]:max-sm:leading-tight [&>*]:max-sm:whitespace-normal">
                     {canDuplicate && (
-                        <Button variant="outline" asChild>
+                        <Button
+                            asChild
+                            className="bg-brand-cool text-white hover:bg-brand-cool/90"
+                        >
                             <Link href={`${base}/${assignment.id}/duplicate`}>
                                 {assignment.is_template
                                     ? 'Use template'
@@ -203,7 +213,7 @@ export default function AssignmentShow({
                     )}
                     {canSaveTemplate && (
                         <Button
-                            variant="outline"
+                            className="bg-brand-warm text-white hover:bg-brand-warm/90"
                             onClick={() =>
                                 router.post(`${base}/${assignment.id}/template`)
                             }
@@ -213,14 +223,14 @@ export default function AssignmentShow({
                     )}
                     {canDeleteTemplate && (
                         <Button
-                            variant="outline"
+                            variant="destructive"
                             onClick={() => setConfirmingDelete(true)}
                         >
                             Delete template
                         </Button>
                     )}
                     {canEdit && (
-                        <Button asChild variant="outline">
+                        <Button asChild>
                             <Link href={`${base}/${assignment.id}/edit`}>
                                 Edit
                             </Link>

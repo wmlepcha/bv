@@ -62,6 +62,7 @@ class StoreAssignmentRequest extends FormRequest
             'title' => ['required', 'string', 'max:255'],
             'instructions' => ['nullable', 'string', 'max:10000'],
             'due_at' => ['nullable', 'date'],
+            'time_limit_minutes' => ['nullable', 'integer', 'min:1', 'max:600'],
             'target_type' => ['required', Rule::enum(AssignmentTargetScope::class)],
             'student_ids' => ['required_if:target_type,student', 'array'],
             'student_ids.*' => ['integer', 'exists:users,id'],

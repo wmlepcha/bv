@@ -16,6 +16,7 @@ use Illuminate\Support\Carbon;
  * @property int $student_id
  * @property AssignmentSubmissionStatus $status
  * @property Carbon $submitted_at
+ * @property bool $timed_out
  * @property int|null $auto_score
  * @property int|null $final_score
  * @property bool $score_overridden
@@ -36,6 +37,7 @@ class AssignmentSubmission extends Model
         'student_id',
         'status',
         'submitted_at',
+        'timed_out',
         'auto_score',
         'final_score',
         'score_overridden',
@@ -52,6 +54,7 @@ class AssignmentSubmission extends Model
         return [
             'status' => AssignmentSubmissionStatus::class,
             'submitted_at' => 'datetime',
+            'timed_out' => 'boolean',
             'auto_score' => 'integer',
             'final_score' => 'integer',
             'score_overridden' => 'boolean',

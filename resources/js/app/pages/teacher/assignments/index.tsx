@@ -16,6 +16,7 @@ export default function TeacherAssignmentsIndex({
             assignments={assignments}
             basePath="/teacher/assignments"
             createPath="/teacher/assignments/create"
+            bankPath="/teacher/assignments/question-bank"
             initialTab={status}
         />
     );

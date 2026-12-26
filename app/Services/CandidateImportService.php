@@ -12,8 +12,8 @@ use App\Models\Plan;
 use App\Models\StudentProfile;
 use App\Models\User;
 use App\Notifications\WelcomeWithCredentials;
-use App\Support\IndianStates;
 use App\Support\PhoneNumber;
+use App\Support\RegistrationRegions;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -285,7 +285,7 @@ class CandidateImportService
      */
     public function createCandidate(array $data): array
     {
-        $stateCode = IndianStates::codeForName($data['state']);
+        $stateCode = RegistrationRegions::codeForName($data['state']);
 
         if ($stateCode === null) {
             throw new \InvalidArgumentException('Unknown state: '.$data['state']);
@@ -363,8 +363,8 @@ class CandidateImportService
             'email' => ['required', 'email', 'max:255'],
             'mobile_whatsapp' => ['nullable', 'string', 'max:50', PhoneNumber::rule()],
             'state' => ['required', 'string', function (string $attribute, mixed $value, \Closure $fail): void {
-                if (! IndianStates::isValidName(is_string($value) ? $value : null)) {
-                    $fail('The state must be a valid Indian state or union territory name.');
+                if (! RegistrationRegions::isValidName(is_string($value) ? $value : null)) {
+                    $fail('The state must be an Indian state or union territory, or Nepal or Bhutan (full name, e.g. Sikkim).');
                 }
             }],
             'special_id' => ['required', 'string', Rule::in(SpecialId::values())],

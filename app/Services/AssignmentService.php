@@ -146,6 +146,7 @@ class AssignmentService
      *     title: string,
      *     instructions?: string|null,
      *     due_at?: string|null,
+     *     time_limit_minutes?: int|null,
      *     target_type: string,
      *     student_ids?: list<int>,
      *     questions: list<array{
@@ -173,6 +174,7 @@ class AssignmentService
                 'title' => $data['title'],
                 'instructions' => $data['instructions'] ?? null,
                 'due_at' => $data['due_at'] ?? null,
+                'time_limit_minutes' => $data['time_limit_minutes'] ?? null,
                 'max_score' => 0,
                 'status' => $status,
                 'published_at' => $publish ? now() : null,
@@ -200,6 +202,7 @@ class AssignmentService
      *     title: string,
      *     instructions?: string|null,
      *     due_at?: string|null,
+     *     time_limit_minutes?: int|null,
      *     target_type: string,
      *     student_ids?: list<int>,
      *     questions: list<array{
@@ -220,6 +223,7 @@ class AssignmentService
                 'title' => $data['title'],
                 'instructions' => $data['instructions'] ?? null,
                 'due_at' => $data['due_at'] ?? null,
+                'time_limit_minutes' => $data['time_limit_minutes'] ?? null,
             ]);
 
             $this->syncContent($assignment, $data);
@@ -260,6 +264,7 @@ class AssignmentService
      *     title: string,
      *     instructions?: string|null,
      *     due_at?: string|null,
+     *     time_limit_minutes?: int|null,
      *     target_type: string,
      *     student_ids?: list<int>,
      *     publish?: bool,
@@ -291,6 +296,7 @@ class AssignmentService
                 'title' => $data['title'],
                 'instructions' => $data['instructions'] ?? null,
                 'due_at' => $data['due_at'] ?? null,
+                'time_limit_minutes' => $data['time_limit_minutes'] ?? null,
                 'max_score' => 0,
                 'status' => $status,
                 'published_at' => $publish ? now() : null,
@@ -323,6 +329,7 @@ class AssignmentService
         $template = $this->duplicate($actor, $source, $source->batch, [
             'title' => $source->title,
             'instructions' => $source->instructions,
+            'time_limit_minutes' => $source->time_limit_minutes,
             'target_type' => 'batch',
             'publish' => false,
             'sections' => $this->sectionsPayloadFromAssignment($source),
@@ -495,6 +502,21 @@ class AssignmentService
      */
     private function buildQuestionConfig(Assignment $assignment, AssignmentQuestionType $type, array $questionData): ?array
     {
+        if ($type->isMediaItem()) {
+            return $this->questionMedia->resolveConfig($assignment, $type, $questionData);
+        }
+
+        return $this->plainQuestionConfig($type, $questionData);
+    }
+
+    /**
+     * Config for the text-only question types (no media involved).
+     *
+     * @param  array<string, mixed>  $questionData
+     * @return array<string, mixed>|null
+     */
+    public function plainQuestionConfig(AssignmentQuestionType $type, array $questionData): ?array
+    {
         if ($type === AssignmentQuestionType::Mcq) {
             return [
                 'options' => array_values($questionData['options'] ?? []),
@@ -520,10 +542,6 @@ class AssignmentService
                 'tokens' => array_values($questionData['tokens'] ?? []),
                 'model_sentence' => $questionData['model_sentence'] ?? null,
             ];
-        }
-
-        if ($type->isMediaItem()) {
-            return $this->questionMedia->resolveConfig($assignment, $type, $questionData);
         }
 
         return null;

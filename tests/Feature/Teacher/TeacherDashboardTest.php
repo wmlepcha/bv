@@ -10,6 +10,9 @@ use App\Models\AttendanceSession;
 use App\Models\Batch;
 use App\Models\BatchEnrollment;
 use App\Models\LeaveRequest;
+use App\Models\LessonPlanEntry;
+use App\Models\TestScore;
+use App\Models\TestScoreSheet;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -96,6 +99,52 @@ class TeacherDashboardTest extends TestCase
                 ->where('batches.0.name', 'Morning N5')
                 ->where('batches.0.students', 2)
                 ->where('batches.0.average', 50)
-                ->where('attention', [['batch' => 'Morning N5', 'name' => 'Weak Student', 'overall' => 0]]));
+                ->has('batches.0.preview', 2)
+                ->has('batches.0.preview.0.avatar_animal')
+                ->has('attention', 1)
+                ->where('attention.0.name', 'Weak Student')
+                ->where('attention.0.batch', 'Morning N5')
+                ->where('attention.0.overall', 0)
+                ->has('attention.0.avatar_animal'));
+    }
+
+    public function test_batches_show_lesson_plan_progress_and_latest_test_average(): void
+    {
+        $batch = $this->batch();
+        LessonPlanEntry::factory()->create(['batch_id' => $batch->id, 'completion_status' => 'completed']);
+        LessonPlanEntry::factory()->create(['batch_id' => $batch->id]);
+        $sheet = TestScoreSheet::factory()->create(['batch_id' => $batch->id, 'name' => 'Mid-term']);
+        TestScore::factory()->create(['test_score_sheet_id' => $sheet->id, 'horen' => 10, 'lesen' => 10, 'schreiben' => 10, 'sprechen' => 10]);
+        TestScore::factory()->create(['test_score_sheet_id' => $sheet->id, 'horen' => 5, 'lesen' => 5, 'schreiben' => 5, 'sprechen' => 5]);
+
+        $this->actingAs($this->teacher)->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page
+            ->where('batches.0.lesson_plan', ['total' => 2, 'completed' => 1])
+            ->where('batches.0.latest_test', ['name' => 'Mid-term', 'average' => 30]));
+    }
+
+    public function test_failed_and_weak_students_in_the_latest_test_need_attention(): void
+    {
+        $batch = $this->batch();
+        $sheet = TestScoreSheet::factory()->create(['batch_id' => $batch->id]);
+        $scores = [
+            'Failing Fran' => [3, 4, 5, 6],
+            'Weak Wendy' => [9, 4, 9, 9],
+            'Fine Finn' => [7, 7, 7, 7],
+        ];
+
+        foreach ($scores as $name => [$h, $l, $s, $sp]) {
+            TestScore::factory()->create([
+                'test_score_sheet_id' => $sheet->id,
+                'student_id' => User::factory()->student()->create(['name' => $name])->id,
+                'horen' => $h, 'lesen' => $l, 'schreiben' => $s, 'sprechen' => $sp,
+            ]);
+        }
+
+        $this->actingAs($this->teacher)->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page
+            ->has('test_attention', 2)
+            ->where('test_attention.0.name', 'Failing Fran')
+            ->where('test_attention.0.status', 'failed')
+            ->where('test_attention.1.name', 'Weak Wendy')
+            ->where('test_attention.1.status', 'attention'));
     }
 }

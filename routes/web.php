@@ -17,6 +17,7 @@ use App\Http\Controllers\Pipeline\WaitingForOfferController;
 use App\Http\Controllers\ProjectManager\DashboardController as ProjectManagerDashboardController;
 use App\Http\Controllers\ProjectManager\RobotsController as ProjectManagerRobotsController;
 use App\Http\Controllers\ProjectsController;
+use App\Http\Controllers\PublicSiteDiscoveryController;
 use App\Http\Controllers\Recruiter\BatchTransferController;
 use App\Http\Controllers\Recruiter\ProjectCandidateController as RecruiterProjectCandidateController;
 use App\Http\Controllers\Recruiter\ProjectController as RecruiterProjectController;
@@ -54,6 +55,7 @@ use App\Http\Controllers\Teacher\LeaveRequestController as TeacherLeaveRequestCo
 use App\Http\Controllers\Teacher\LessonPlanController as TeacherLessonPlanController;
 use App\Http\Controllers\Teacher\MaterialController as TeacherMaterialController;
 use App\Http\Controllers\Teacher\StudentLevelController as TeacherStudentLevelController;
+use App\Http\Controllers\Teacher\TestScoreController as TeacherTestScoreController;
 use App\Http\Controllers\TrainingManager\AssignmentController as TrainingManagerAssignmentController;
 use App\Http\Controllers\TrainingManager\AttendanceController as TrainingManagerAttendanceController;
 use App\Http\Controllers\TrainingManager\BatchController as TrainingManagerBatchController;
@@ -63,6 +65,7 @@ use App\Http\Controllers\TrainingManager\DashboardController as TrainingManagerD
 use App\Http\Controllers\TrainingManager\LessonPlanController as TrainingManagerLessonPlanController;
 use App\Http\Controllers\TrainingManager\LibraryController as TrainingManagerLibraryController;
 use App\Http\Controllers\TrainingManager\StudentLevelController as TrainingManagerStudentLevelController;
+use App\Http\Controllers\TrainingManager\TestScoreController as TrainingManagerTestScoreController;
 use App\Http\Controllers\TrainingManager\TrainerController as TrainingManagerTrainerController;
 use App\Models\StudentProfile;
 use Illuminate\Support\Facades\Route;
@@ -90,6 +93,11 @@ Route::domain(config('mis.domain'))->name('mis.')->group(function () {
 
 Route::get('/robots.txt', RobotsController::class)->name('robots');
 Route::get('/sitemap.xml', SitemapController::class)->name('sitemap');
+Route::get('/llms.txt', [PublicSiteDiscoveryController::class, 'llms'])->name('discovery.llms');
+Route::get('/index.md', [PublicSiteDiscoveryController::class, 'markdown'])->name('discovery.markdown');
+Route::get('/.well-known/mcp/server-card.json', [PublicSiteDiscoveryController::class, 'card'])->name('discovery.card');
+Route::get('/contact', [PublicSiteDiscoveryController::class, 'contact'])->name('contact');
+Route::get('/terms', [PublicSiteDiscoveryController::class, 'terms'])->name('terms');
 
 Route::get('/', [HomeController::class, 'index'])->name('home');
 Route::get('/about', [AboutController::class, 'index'])->name('about');
@@ -181,6 +189,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/assignments', [StudentAssignmentController::class, 'index'])->name('assignments.index');
         Route::get('/assignments/{assignment}', [StudentAssignmentController::class, 'show'])->name('assignments.show');
         Route::post('/assignments/{assignment}', [StudentAssignmentController::class, 'submit'])->name('assignments.submit');
+        Route::post('/assignments/{assignment}/start', [StudentAssignmentController::class, 'start'])->name('assignments.start');
         Route::get('/assignments/{assignment}/submission', [StudentAssignmentController::class, 'submission'])->name('assignments.submission');
         Route::get('/assignments/{assignment}/audio', [StudentAssignmentController::class, 'audio'])->name('assignments.audio');
         Route::get('/assignments/{assignment}/questions/{question}/media', [StudentAssignmentController::class, 'media'])->name('assignments.questions.media');
@@ -238,6 +247,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::middleware(['role:teacher'])->prefix('teacher')->name('teacher.')->group(function () {
         Route::get('/assignments', [TeacherAssignmentController::class, 'index'])->name('assignments.index');
         Route::get('/assignments/create', [TeacherAssignmentController::class, 'create'])->name('assignments.create');
+        Route::get('/assignments/question-bank', [TeacherAssignmentController::class, 'questionBank'])->name('assignments.question-bank');
+        Route::post('/assignments/question-bank', [TeacherAssignmentController::class, 'storeBankQuestion'])->name('assignments.question-bank.store');
+        Route::post('/assignments/question-bank/{bankQuestion}', [TeacherAssignmentController::class, 'updateBankQuestion'])->name('assignments.question-bank.update');
+        Route::delete('/assignments/question-bank/{bankQuestion}', [TeacherAssignmentController::class, 'destroyBankQuestion'])->name('assignments.question-bank.destroy');
         Route::post('/assignments', [TeacherAssignmentController::class, 'store'])->name('assignments.store');
         Route::get('/assignments/{assignment}', [TeacherAssignmentController::class, 'show'])->name('assignments.show');
         Route::post('/assignments/{assignment}/template', [TeacherAssignmentController::class, 'saveTemplate'])->name('assignments.template.store');
@@ -261,12 +274,24 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/materials/files/{file}/playlist-items', [TeacherMaterialController::class, 'playlistItems'])->name('materials.files.playlist-items');
 
         Route::get('/lesson-plan', [TeacherLessonPlanController::class, 'index'])->name('lesson-plan.index');
+        Route::get('/lesson-plan/batches/{batch}', [TeacherLessonPlanController::class, 'show'])->name('lesson-plan.show');
         Route::get('/lesson-plan/sample', [TeacherLessonPlanController::class, 'sample'])->name('lesson-plan.sample');
+        Route::get('/lesson-plan/batches/{batch}/export', [TeacherLessonPlanController::class, 'export'])->name('lesson-plan.export');
         Route::post('/lesson-plan/batches/{batch}/import', [TeacherLessonPlanController::class, 'import'])->name('lesson-plan.import');
         Route::post('/lesson-plan/batches/{batch}/entries', [TeacherLessonPlanController::class, 'store'])->name('lesson-plan.store');
         Route::put('/lesson-plan/entries/{entry}', [TeacherLessonPlanController::class, 'update'])->name('lesson-plan.update');
         Route::delete('/lesson-plan/entries/{entry}', [TeacherLessonPlanController::class, 'destroy'])->name('lesson-plan.destroy');
-        Route::post('/lesson-plan/entries/{entry}/save', [TeacherLessonPlanController::class, 'save'])->name('lesson-plan.save');
+        Route::post('/lesson-plan/batches/{batch}/templates', [TeacherLessonPlanController::class, 'saveTemplate'])->name('lesson-plan.templates.store');
+        Route::post('/lesson-plan/batches/{batch}/templates/{template}', [TeacherLessonPlanController::class, 'useTemplate'])->name('lesson-plan.templates.use');
+        Route::delete('/lesson-plan/templates/{template}', [TeacherLessonPlanController::class, 'destroyTemplate'])->name('lesson-plan.templates.destroy');
+
+        Route::get('/test-scores', [TeacherTestScoreController::class, 'index'])->name('test-scores.index');
+        Route::post('/test-scores/batches/{batch}/sheets', [TeacherTestScoreController::class, 'storeSheet'])->name('test-scores.sheets.store');
+        Route::delete('/test-scores/{sheet}', [TeacherTestScoreController::class, 'destroySheet'])->name('test-scores.sheets.destroy');
+        Route::put('/test-scores/{sheet}/students/{student}', [TeacherTestScoreController::class, 'update'])->name('test-scores.update');
+        Route::post('/test-scores/{sheet}/finalise', [TeacherTestScoreController::class, 'finalise'])->name('test-scores.finalise');
+        Route::get('/test-scores/{sheet}/template', [TeacherTestScoreController::class, 'template'])->name('test-scores.template');
+        Route::post('/test-scores/{sheet}/import', [TeacherTestScoreController::class, 'import'])->name('test-scores.import');
 
         Route::get('/attendance', [TeacherAttendanceController::class, 'index'])->name('attendance.index');
         Route::post('/attendance/batches/{batch}', [TeacherAttendanceController::class, 'store'])->name('attendance.store');
@@ -351,6 +376,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
         Route::get('/lesson-plan', [TrainingManagerLessonPlanController::class, 'index'])->name('lesson-plan.index');
         Route::put('/lesson-plan/entries/{entry}/remarks', [TrainingManagerLessonPlanController::class, 'remarks'])->name('lesson-plan.remarks');
+
+        Route::get('/test-scores', [TrainingManagerTestScoreController::class, 'index'])->name('test-scores.index');
+        Route::post('/test-scores/{sheet}/unlock', [TrainingManagerTestScoreController::class, 'unlock'])->name('test-scores.unlock');
 
         Route::get('/batches', [TrainingManagerBatchController::class, 'index'])->name('batches.index');
         Route::get('/batches/create', [TrainingManagerBatchController::class, 'create'])->name('batches.create');

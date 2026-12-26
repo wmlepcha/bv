@@ -1,13 +1,12 @@
 import {
     DndContext,
     closestCenter,
-    
     KeyboardSensor,
     PointerSensor,
     useSensor,
-    useSensors
+    useSensors,
 } from '@dnd-kit/core';
-import type {DragEndEvent} from '@dnd-kit/core';
+import type { DragEndEvent } from '@dnd-kit/core';
 import {
     SortableContext,
     arrayMove,
@@ -42,6 +41,12 @@ import {
     GermanCharToolbar,
     insertAtCursor,
 } from '@app/components/assignments/german-char-toolbar';
+import {
+    QuestionBankPicker,
+    SaveToBankButton,
+    useQuestionBank,
+} from '@app/components/assignments/question-bank-picker';
+import SearchableSelect from '@app/components/searchable-select';
 import type {
     AssignmentData,
     QuestionDraft,
@@ -49,7 +54,29 @@ import type {
 } from '@app/types/assignments';
 import { isMediaFileType, isMediaItemType } from '@app/types/assignments';
 
-export { countBlanks, normalizeBlankTemplate } from '@app/components/assignments/assignment-validation';
+export {
+    countBlanks,
+    normalizeBlankTemplate,
+} from '@app/components/assignments/assignment-validation';
+
+const TYPE_OPTIONS = [
+    {
+        value: 'fill_in_blank',
+        label: 'Fill in the blank',
+        hint: 'Complete a sentence',
+    },
+    {
+        value: 'word_reorder',
+        label: 'Word reorder',
+        hint: 'Put words in order',
+    },
+    { value: 'short_text', label: 'Short text', hint: 'Write a short answer' },
+    { value: 'mcq', label: 'Multiple choice', hint: 'Pick one correct option' },
+    { value: 'pdf', label: 'PDF', hint: 'Attach a worksheet' },
+    { value: 'image', label: 'Image', hint: 'Show a picture' },
+    { value: 'audio', label: 'Audio', hint: 'Listening exercise' },
+    { value: 'link', label: 'Link', hint: 'Open a web page or video' },
+];
 
 function flattenModelAnswers(raw?: string[][] | null): string[] {
     if (!raw || raw.length === 0) {
@@ -64,7 +91,10 @@ function flattenModelAnswers(raw?: string[][] | null): string[] {
 function syncModelAnswers(template: string, answers: string[]): string[] {
     const blankCount = Math.max(countBlanks(template), 1);
 
-    return Array.from({ length: blankCount }, (_, index) => answers[index] ?? '');
+    return Array.from(
+        { length: blankCount },
+        (_, index) => answers[index] ?? '',
+    );
 }
 
 export function newQuestion(
@@ -258,6 +288,7 @@ function SortableQuestion({
     onRemove,
     canRemove,
     error,
+    standalone = false,
 }: {
     question: QuestionDraft;
     index: number;
@@ -265,7 +296,10 @@ function SortableQuestion({
     onRemove: () => void;
     canRemove: boolean;
     error?: string | null;
+    /** One question edited on its own (no drag handle, no number, no save-to-bank). */
+    standalone?: boolean;
 }) {
+    const bank = useQuestionBank();
     const fieldRef = useRef<HTMLTextAreaElement>(null);
     const { attributes, listeners, setNodeRef, transform, transition } =
         useSortable({ id: question.clientId });
@@ -277,7 +311,11 @@ function SortableQuestion({
 
     const blankCount = countBlanks(question.template);
 
-    const insertChar = (char: string, field: 'prompt' | 'template', value: string) => {
+    const insertChar = (
+        char: string,
+        field: 'prompt' | 'template',
+        value: string,
+    ) => {
         const el = fieldRef.current;
 
         if (!el) {
@@ -296,7 +334,10 @@ function SortableQuestion({
                       ...question,
                       template: next,
                       prompt: next,
-                      model_answers: syncModelAnswers(next, question.model_answers),
+                      model_answers: syncModelAnswers(
+                          next,
+                          question.model_answers,
+                      ),
                   }
                 : { ...question, [field]: next };
 
@@ -324,7 +365,10 @@ function SortableQuestion({
 
         if (type === 'fill_in_blank' && !base.template) {
             base.template = base.prompt;
-            base.model_answers = syncModelAnswers(base.template, base.model_answers);
+            base.model_answers = syncModelAnswers(
+                base.template,
+                base.model_answers,
+            );
         }
 
         if (type === 'word_reorder' && base.tokens.length === 0) {
@@ -354,37 +398,47 @@ function SortableQuestion({
                 error ? 'border-destructive' : 'border-border/60',
             )}
         >
-            <div className="mb-3 flex flex-wrap items-center gap-2">
-                <button
-                    type="button"
-                    className="cursor-grab text-muted-foreground"
-                    {...attributes}
-                    {...listeners}
-                >
-                    <GripVertical className="size-4" />
-                </button>
-                <span className="w-6 text-sm font-medium tabular-nums">
-                    {index + 1}.
-                </span>
-                <select
-                    className="h-9 min-w-[10rem] flex-1 rounded-md border border-input bg-background px-2 text-sm sm:flex-none"
-                    value={question.type}
-                    onChange={(e) =>
-                        applyTypeDefaults(e.target.value as QuestionDraft['type'])
-                    }
-                    aria-label={`Item ${index + 1} type`}
-                >
-                    <option value="fill_in_blank">Fill in the blank</option>
-                    <option value="word_reorder">Word reorder</option>
-                    <option value="short_text">Short text</option>
-                    <option value="mcq">Multiple choice</option>
-                    <option value="pdf">PDF</option>
-                    <option value="image">Image</option>
-                    <option value="audio">Audio</option>
-                    <option value="link">Link</option>
-                </select>
-                <div className="flex min-w-[9.5rem] flex-col gap-0.5">
-                    <div className="flex items-center gap-1.5">
+            <div className="mb-3 grid gap-2 [&>*]:min-w-0">
+                {!standalone && (
+                    <div className="flex items-center gap-2">
+                        <button
+                            type="button"
+                            className="cursor-grab touch-none text-muted-foreground"
+                            aria-label="Drag to reorder"
+                            {...attributes}
+                            {...listeners}
+                        >
+                            <GripVertical className="size-5" />
+                        </button>
+                        <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-[#2A80CC]/10 text-sm font-semibold text-[#0959B5] tabular-nums dark:text-[#6FB1EE]">
+                            {index + 1}
+                        </span>
+                        <SearchableSelect
+                            title={`Item ${index + 1} type`}
+                            searchable={false}
+                            className="h-10 min-w-0 flex-1"
+                            value={question.type}
+                            onChange={(next) =>
+                                applyTypeDefaults(next as QuestionDraft['type'])
+                            }
+                            options={TYPE_OPTIONS}
+                        />
+                        {canRemove && (
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                className="shrink-0 text-destructive"
+                                aria-label={`Remove item ${index + 1}`}
+                                onClick={onRemove}
+                            >
+                                <Trash2 className="size-4" />
+                            </Button>
+                        )}
+                    </div>
+                )}
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
                         <Label
                             htmlFor={`points-${question.clientId}`}
                             className="text-sm font-medium"
@@ -394,9 +448,10 @@ function SortableQuestion({
                         <Input
                             id={`points-${question.clientId}`}
                             type="number"
+                            inputMode="numeric"
                             min={1}
                             max={100}
-                            className="h-9 w-20"
+                            className="h-10 w-20 rounded-xl text-center"
                             value={question.points}
                             onChange={(e) =>
                                 onChange({
@@ -405,24 +460,20 @@ function SortableQuestion({
                                 })
                             }
                             aria-label={`Points for item ${index + 1}`}
-                            title="Worth this many points when graded."
                         />
+                        <span className="text-xs text-muted-foreground max-sm:hidden">
+                            Worth this many points when graded.
+                        </span>
                     </div>
-                    <p className="text-[11px] leading-tight text-muted-foreground">
-                        Worth this many points when graded.
-                    </p>
+                    {bank !== undefined && !standalone && (
+                        <SaveToBankButton
+                            validate={() =>
+                                validateQuestion(question, index + 1)
+                            }
+                            getPayload={() => serializeQuestion(question)}
+                        />
+                    )}
                 </div>
-                {canRemove && (
-                    <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        className="ml-auto"
-                        onClick={onRemove}
-                    >
-                        <Trash2 className="size-4" />
-                    </Button>
-                )}
             </div>
 
             <div className="grid gap-3">
@@ -439,7 +490,11 @@ function SortableQuestion({
                             </div>
                             <GermanCharToolbar
                                 onInsert={(char) =>
-                                    insertChar(char, 'template', question.template)
+                                    insertChar(
+                                        char,
+                                        'template',
+                                        question.template,
+                                    )
                                 }
                             />
                             <Textarea
@@ -481,7 +536,8 @@ function SortableQuestion({
                             ) : (
                                 <div className="grid gap-2 sm:col-span-2">
                                     <Label>
-                                        Correct answers (optional, one per blank)
+                                        Correct answers (optional, one per
+                                        blank)
                                     </Label>
                                     <div className="grid gap-2 sm:grid-cols-2">
                                         {Array.from({ length: blankCount }).map(
@@ -548,7 +604,8 @@ function SortableQuestion({
                     </>
                 )}
 
-                {(question.type === 'short_text' || question.type === 'mcq') && (
+                {(question.type === 'short_text' ||
+                    question.type === 'mcq') && (
                     <div className="grid gap-2">
                         <Label>Prompt</Label>
                         <GermanCharToolbar
@@ -560,7 +617,10 @@ function SortableQuestion({
                             ref={fieldRef}
                             value={question.prompt}
                             onChange={(e) =>
-                                onChange({ ...question, prompt: e.target.value })
+                                onChange({
+                                    ...question,
+                                    prompt: e.target.value,
+                                })
                             }
                             rows={2}
                         />
@@ -579,7 +639,10 @@ function SortableQuestion({
                             ref={fieldRef}
                             value={question.prompt}
                             onChange={(e) =>
-                                onChange({ ...question, prompt: e.target.value })
+                                onChange({
+                                    ...question,
+                                    prompt: e.target.value,
+                                })
                             }
                             rows={2}
                             placeholder="What should students do with this resource?"
@@ -589,7 +652,9 @@ function SortableQuestion({
 
                 {question.type === 'link' && (
                     <div className="grid gap-2">
-                        <Label htmlFor={`url-${question.clientId}`}>Link URL</Label>
+                        <Label htmlFor={`url-${question.clientId}`}>
+                            Link URL
+                        </Label>
                         <Input
                             id={`url-${question.clientId}`}
                             type="url"
@@ -618,7 +683,8 @@ function SortableQuestion({
                             !question.mediaFile && (
                                 <p className="text-sm text-muted-foreground">
                                     Current:{' '}
-                                    {question.media_original_name || 'Uploaded file'}
+                                    {question.media_original_name ||
+                                        'Uploaded file'}
                                 </p>
                             )}
                         {question.mediaFile && (
@@ -641,7 +707,8 @@ function SortableQuestion({
 
                                 if (
                                     file !== null &&
-                                    file.size > mediaMaxBytesForType(question.type)
+                                    file.size >
+                                        mediaMaxBytesForType(question.type)
                                 ) {
                                     toast.error(
                                         mediaSizeErrorForType(question.type),
@@ -667,11 +734,16 @@ function SortableQuestion({
                     <div className="grid gap-2">
                         <Label>Options</Label>
                         {question.options.map((option, optionIndex) => (
-                            <div key={optionIndex} className="flex items-center gap-2">
+                            <div
+                                key={optionIndex}
+                                className="flex items-center gap-2"
+                            >
                                 <input
                                     type="radio"
                                     name={`correct-${question.clientId}`}
-                                    checked={question.correct_index === optionIndex}
+                                    checked={
+                                        question.correct_index === optionIndex
+                                    }
                                     onChange={() =>
                                         onChange({
                                             ...question,
@@ -696,14 +768,18 @@ function SortableQuestion({
                                         size="icon"
                                         aria-label={`Remove option ${optionIndex + 1}`}
                                         onClick={() => {
-                                            const options = question.options.filter(
-                                                (_, i) => i !== optionIndex,
-                                            );
-                                            let correctIndex = question.correct_index;
+                                            const options =
+                                                question.options.filter(
+                                                    (_, i) => i !== optionIndex,
+                                                );
+                                            let correctIndex =
+                                                question.correct_index;
 
                                             if (optionIndex === correctIndex) {
                                                 correctIndex = 0;
-                                            } else if (optionIndex < correctIndex) {
+                                            } else if (
+                                                optionIndex < correctIndex
+                                            ) {
                                                 correctIndex -= 1;
                                             }
 
@@ -930,7 +1006,7 @@ function SectionTab({
                     }
                 }}
                 onClick={(e) => e.stopPropagation()}
-                className="min-w-[4.5rem] max-w-[12rem] rounded-md border border-input bg-background px-3 py-2 text-sm font-medium outline-none ring-1 ring-ring"
+                className="max-w-[12rem] min-w-[4.5rem] rounded-md border border-input bg-background px-3 py-2 text-sm font-medium ring-1 ring-ring outline-none"
             />
         );
     }
@@ -940,7 +1016,6 @@ function SectionTab({
             type="button"
             role="tab"
             aria-selected={active}
-            title="Double-click to rename"
             onClick={onSelect}
             onDoubleClick={(e) => {
                 e.preventDefault();
@@ -949,10 +1024,10 @@ function SectionTab({
                 setEditing(true);
             }}
             className={cn(
-                'max-w-full truncate rounded-md px-3 py-2 text-left text-sm transition-colors',
+                'max-w-[14rem] shrink-0 truncate rounded-full px-4 py-2 text-left text-sm transition active:scale-95',
                 active
-                    ? 'bg-background font-medium text-foreground shadow-xs'
-                    : 'text-muted-foreground hover:bg-background/60 hover:text-foreground',
+                    ? 'bg-[#2A80CC] font-medium text-white shadow-sm'
+                    : 'bg-muted text-muted-foreground hover:text-foreground',
             )}
         >
             {sectionTabLabel(section, index)}
@@ -995,6 +1070,7 @@ function SectionEditor({
     focusKey?: number;
     worksheetTotalPoints?: number;
 }) {
+    const bank = useQuestionBank();
     const [itemErrorIndex, setItemErrorIndex] = useState<number | null>(null);
     const [itemErrorMessage, setItemErrorMessage] = useState<string | null>(
         null,
@@ -1095,17 +1171,29 @@ function SectionEditor({
     };
 
     return (
-        <div className="grid gap-5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-sm text-muted-foreground">
-                    {section.questions.length}{' '}
-                    {section.questions.length === 1 ? 'item' : 'items'}
-                </p>
-                <div className="flex flex-wrap items-center gap-1">
+        <div className="grid gap-5 [&>*]:min-w-0">
+            <div className="flex items-center justify-between gap-2 [&>*]:min-w-0">
+                <div>
+                    <p className="text-base font-semibold">
+                        {sectionTabLabel(section, sectionIndex)}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                        {section.questions.length}{' '}
+                        {section.questions.length === 1 ? 'item' : 'items'} ·{' '}
+                        {section.questions.reduce(
+                            (total, question) =>
+                                total + (Number(question.points) || 0),
+                            0,
+                        )}{' '}
+                        pts in this section
+                    </p>
+                </div>
+                <div className="flex items-center gap-1">
                     <Button
                         type="button"
                         variant="outline"
                         size="icon"
+                        className="size-9 rounded-full"
                         disabled={!canMoveLeft}
                         onClick={onMoveLeft}
                         aria-label="Move section earlier"
@@ -1116,6 +1204,7 @@ function SectionEditor({
                         type="button"
                         variant="outline"
                         size="icon"
+                        className="size-9 rounded-full"
                         disabled={!canMoveRight}
                         onClick={onMoveRight}
                         aria-label="Move section later"
@@ -1127,6 +1216,7 @@ function SectionEditor({
                             type="button"
                             variant="ghost"
                             size="icon"
+                            className="size-9 rounded-full text-destructive"
                             onClick={onRemove}
                             aria-label="Remove section"
                         >
@@ -1168,7 +1258,10 @@ function SectionEditor({
 
             <div className="grid gap-2">
                 <Label htmlFor={`section-instructions-${section.clientId}`}>
-                    Section instructions
+                    Section instructions{' '}
+                    <span className="font-normal text-muted-foreground">
+                        (optional)
+                    </span>
                 </Label>
                 <Textarea
                     id={`section-instructions-${section.clientId}`}
@@ -1181,15 +1274,19 @@ function SectionEditor({
                 />
             </div>
 
-            <div className="grid gap-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                        <Label>Items</Label>
-                        <p className="text-sm font-medium tabular-nums text-foreground">
-                            Total points: {worksheetTotalPoints}
+            <div className="grid gap-3 [&>*]:min-w-0">
+                <div className="grid gap-2 [&>*]:min-w-0">
+                    <div className="flex items-baseline justify-between gap-3">
+                        <Label className="text-base">Items</Label>
+                        <p className="rounded-full bg-[#2A80CC]/10 px-2.5 py-0.5 text-xs font-semibold text-[#0959B5] tabular-nums dark:text-[#6FB1EE]">
+                            Worksheet total: {worksheetTotalPoints} pts
                         </p>
                     </div>
-                    <div className="flex flex-wrap gap-2">
+                    <p className="text-xs text-muted-foreground">
+                        Each item is one question or file for students. Fill one
+                        in, then add the next. Or add many at once:
+                    </p>
+                    <div className="flex [scrollbar-width:none] gap-2 overflow-x-auto pb-1 sm:flex-wrap [&::-webkit-scrollbar]:hidden [&>*]:shrink-0">
                         <BulkPastePanel
                             onAdd={(questions) => {
                                 clearItemError();
@@ -1202,15 +1299,26 @@ function SectionEditor({
                                 });
                             }}
                         />
-                        <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={tryAddItem}
-                        >
-                            <Plus className="mr-2 size-4" />
-                            Add item
-                        </Button>
+                        {bank !== undefined && (
+                            <QuestionBankPicker
+                                items={bank}
+                                onAdd={(picked) => {
+                                    clearItemError();
+                                    onChange({
+                                        ...section,
+                                        questions: mergeBulkQuestions(
+                                            section.questions,
+                                            picked.map((item) =>
+                                                questionFromData(item),
+                                            ),
+                                        ),
+                                    });
+                                    toast.success(
+                                        `${picked.length} item${picked.length === 1 ? '' : 's'} added from your question bank.`,
+                                    );
+                                }}
+                            />
+                        )}
                     </div>
                 </div>
 
@@ -1223,7 +1331,7 @@ function SectionEditor({
                         items={section.questions.map((q) => q.clientId)}
                         strategy={verticalListSortingStrategy}
                     >
-                        <div className="grid gap-2">
+                        <div className="grid gap-2 [&>*]:min-w-0">
                             {section.questions.map((question, index) => (
                                 <SortableQuestion
                                     key={question.clientId}
@@ -1260,6 +1368,15 @@ function SectionEditor({
                         </div>
                     </SortableContext>
                 </DndContext>
+                <Button
+                    type="button"
+                    variant="outline"
+                    className="h-12 w-full rounded-xl border-dashed border-[#2A80CC]/60 text-[#0959B5] hover:bg-[#2A80CC]/10 dark:text-[#6FB1EE]"
+                    onClick={tryAddItem}
+                >
+                    <Plus className="mr-2 size-5" />
+                    Add item
+                </Button>
             </div>
         </div>
     );
@@ -1278,9 +1395,7 @@ export function WorksheetBuilder({
     focusQuestionIndex?: number | null;
     focusKey?: number;
 }) {
-    const [activeId, setActiveId] = useState(
-        () => value[0]?.clientId ?? '',
-    );
+    const [activeId, setActiveId] = useState(() => value[0]?.clientId ?? '');
     const [localFocusQuestion, setLocalFocusQuestion] = useState<number | null>(
         null,
     );
@@ -1313,6 +1428,20 @@ export function WorksheetBuilder({
         value.findIndex((section) => section.clientId === activeId),
     );
     const activeSection = value[activeIndex] ?? value[0];
+    const totalItems = value.reduce(
+        (total, section) => total + section.questions.length,
+        0,
+    );
+    const totalPoints = value.reduce(
+        (total, section) =>
+            total +
+            section.questions.reduce(
+                (sectionTotal, question) =>
+                    sectionTotal + (Number(question.points) || 0),
+                0,
+            ),
+        0,
+    );
 
     const ensureActiveSectionComplete = (): boolean => {
         if (!activeSection) {
@@ -1405,10 +1534,30 @@ export function WorksheetBuilder({
     }
 
     return (
-        <div className="grid gap-4">
-            <div className="flex flex-wrap items-center gap-2">
+        <div className="grid gap-4 [&>*]:min-w-0">
+            <div className="grid grid-cols-3 gap-2 rounded-2xl bg-[#2A80CC]/10 p-3 text-center">
+                {[
+                    ['Sections', value.length],
+                    ['Items', totalItems],
+                    ['Points', totalPoints],
+                ].map(([label, count]) => (
+                    <div key={label}>
+                        <p className="text-xl font-semibold text-[#0959B5] tabular-nums dark:text-[#6FB1EE]">
+                            {count}
+                        </p>
+                        <p className="text-[11px] text-muted-foreground">
+                            {label}
+                        </p>
+                    </div>
+                ))}
+            </div>
+
+            <div className="grid gap-1.5 [&>*]:min-w-0">
+                <p className="text-xs font-medium text-muted-foreground">
+                    Sections: tap one to edit it. Rename it in the fields below.
+                </p>
                 <div
-                    className="flex min-w-0 flex-1 flex-wrap gap-1 rounded-lg bg-muted p-1"
+                    className="-mx-2 flex [scrollbar-width:none] items-center gap-1.5 overflow-x-auto px-2 pb-1 sm:mx-0 sm:flex-wrap sm:px-0 [&::-webkit-scrollbar]:hidden"
                     role="tablist"
                     aria-label="Worksheet sections"
                 >
@@ -1427,11 +1576,15 @@ export function WorksheetBuilder({
                             }}
                         />
                     ))}
+                    <button
+                        type="button"
+                        onClick={addSection}
+                        className="flex shrink-0 items-center gap-1 rounded-full border border-dashed border-[#2A80CC]/60 px-3.5 py-2 text-sm font-medium text-[#0959B5] transition active:scale-95 dark:text-[#6FB1EE]"
+                    >
+                        <Plus className="size-4" />
+                        Add section
+                    </button>
                 </div>
-                <Button type="button" variant="outline" size="sm" onClick={addSection}>
-                    <Plus className="mr-2 size-4" />
-                    Add section
-                </Button>
             </div>
 
             <div
@@ -1455,7 +1608,8 @@ export function WorksheetBuilder({
                             total +
                             section.questions.reduce(
                                 (sectionTotal, question) =>
-                                    sectionTotal + (Number(question.points) || 0),
+                                    sectionTotal +
+                                    (Number(question.points) || 0),
                                 0,
                             ),
                         0,
@@ -1466,7 +1620,9 @@ export function WorksheetBuilder({
     );
 }
 
-function questionFromData(q: NonNullable<AssignmentData['questions']>[number]): QuestionDraft {
+export function questionFromData(
+    q: NonNullable<AssignmentData['questions']>[number],
+): QuestionDraft {
     const template = normalizeBlankTemplate(q.template ?? q.prompt);
 
     return newQuestion({
@@ -1491,14 +1647,18 @@ function questionFromData(q: NonNullable<AssignmentData['questions']>[number]): 
     });
 }
 
-export function sectionsFromAssignment(assignment?: AssignmentData): SectionDraft[] {
+export function sectionsFromAssignment(
+    assignment?: AssignmentData,
+): SectionDraft[] {
     if (assignment?.sections && assignment.sections.length > 0) {
         return assignment.sections.map((section) => ({
             clientId: crypto.randomUUID(),
             label: section.label,
             title: section.title ?? '',
             instructions: section.instructions ?? '',
-            questions: (section.questions ?? []).map((q) => questionFromData(q)),
+            questions: (section.questions ?? []).map((q) =>
+                questionFromData(q),
+            ),
         }));
     }
 
@@ -1578,6 +1738,46 @@ export function serializeSections(sections: SectionDraft[]) {
     }));
 }
 
+/** The full item editor for a single question, used outside a worksheet (the question bank page). */
+export function StandaloneQuestionEditor({
+    question,
+    onChange,
+}: {
+    question: QuestionDraft;
+    onChange: (next: QuestionDraft) => void;
+}) {
+    return (
+        <DndContext collisionDetection={closestCenter}>
+            <SortableContext
+                items={[question.clientId]}
+                strategy={verticalListSortingStrategy}
+            >
+                <SortableQuestion
+                    standalone
+                    question={question}
+                    index={0}
+                    canRemove={false}
+                    onRemove={() => undefined}
+                    onChange={onChange}
+                />
+            </SortableContext>
+        </DndContext>
+    );
+}
+
+/** One question in the shape the server expects (a File is kept for media items). */
+export function serializeQuestion(question: QuestionDraft) {
+    return serializeSections([
+        {
+            clientId: '',
+            label: '',
+            title: '',
+            instructions: '',
+            questions: [question],
+        },
+    ])[0].questions[0];
+}
+
 /** Worksheet payload without File objects — safe for JSON / sections_json. */
 export function serializeSectionsForJson(sections: SectionDraft[]) {
     return serializeSections(sections).map((section) => ({
@@ -1596,9 +1796,10 @@ export const QuestionBuilder = WorksheetBuilder;
 export function questionsFromAssignment(
     questions: AssignmentData['questions'] = [],
 ): QuestionDraft[] {
-    return sectionsFromAssignment({ questions } as AssignmentData)[0]?.questions ?? [
-        newQuestion(),
-    ];
+    return (
+        sectionsFromAssignment({ questions } as AssignmentData)[0]
+            ?.questions ?? [newQuestion()]
+    );
 }
 
 export function serializeQuestions(questions: QuestionDraft[]) {

@@ -6,10 +6,12 @@ use App\Enums\LessonPlanStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Batch;
 use App\Models\LessonPlanEntry;
+use App\Models\LessonPlanTemplate;
 use App\Services\LessonPlanNotifier;
 use App\Support\LessonPlanPresenter;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -28,29 +30,50 @@ class LessonPlanController extends Controller
 
     public function __construct(private readonly LessonPlanNotifier $notifier) {}
 
-    public function index(Request $request): Response
+    public function index(Request $request): Response|RedirectResponse
     {
         $teacher = $request->user();
         $batches = Batch::query()->where('teacher_id', $teacher->id)->where('is_active', true)->orderBy('name')->get();
-        $selected = $batches->firstWhere('id', $request->integer('batch')) ?? $batches->first();
 
-        return Inertia::render('app/teacher/lesson-plan', [
-            'role' => 'teacher',
+        // Older links (notifications, dashboard) point here with ?batch=
+        if ($batches->contains('id', $request->integer('batch'))) {
+            return redirect()->route('teacher.lesson-plan.show', $request->integer('batch'));
+        }
+
+        $entries = LessonPlanEntry::query()->whereIn('batch_id', $batches->modelKeys())->get()->groupBy('batch_id');
+
+        return Inertia::render('app/teacher/lesson-plan/index', [
             'batches' => $batches->map(fn (Batch $batch): array => [
                 'id' => $batch->id,
                 'name' => $batch->name,
                 'level' => $batch->level->value,
+                'total' => $entries->get($batch->id)?->count() ?? 0,
+                'completed' => $entries->get($batch->id)?->where('completion_status', LessonPlanStatus::Completed)->count() ?? 0,
+                'with_remarks' => $entries->get($batch->id)?->filter(fn (LessonPlanEntry $entry): bool => filled($entry->manager_remarks))->count() ?? 0,
+                'last_updated' => $entries->get($batch->id)?->max('updated_at')?->diffForHumans(),
             ])->values(),
-            'selectedBatchId' => $selected?->id,
-            'entries' => $selected === null ? [] : LessonPlanEntry::query()
-                ->where('batch_id', $selected->id)
+            'templates' => LessonPlanTemplate::query()->where('user_id', $teacher->id)->latest('id')->get()
+                ->map(fn (LessonPlanTemplate $template): array => [
+                    'id' => $template->id,
+                    'name' => $template->name,
+                    'count' => count($template->chapters),
+                ])->values(),
+        ]);
+    }
+
+    public function show(Request $request, Batch $batch): Response
+    {
+        abort_unless($batch->teacher_id === $request->user()->id, 403);
+
+        return Inertia::render('app/teacher/lesson-plan/show', [
+            'role' => 'teacher',
+            'batches' => [],
+            'selectedBatchId' => $batch->id,
+            'batchName' => $batch->name.' · '.$batch->level->value,
+            'backHref' => route('teacher.lesson-plan.index'),
+            'entries' => $batch->lessonPlanEntries()
                 ->orderBy('sort_order')->orderBy('id')
                 ->get()
-                ->map(fn (LessonPlanEntry $entry): array => LessonPlanPresenter::entry($entry))
-                ->values(),
-            'saved' => LessonPlanEntry::query()
-                ->whereNull('batch_id')->where('created_by', $teacher->id)
-                ->latest('id')->get()
                 ->map(fn (LessonPlanEntry $entry): array => LessonPlanPresenter::entry($entry))
                 ->values(),
             'statuses' => LessonPlanPresenter::statuses(),
@@ -74,10 +97,36 @@ class LessonPlanController extends Controller
 
     public function sample(): StreamedResponse
     {
+        return $this->workbook('lesson-plan-template.xlsx');
+    }
+
+    /**
+     * Download the batch's current plan in the template's layout.
+     */
+    public function export(Request $request, Batch $batch): StreamedResponse
+    {
+        abort_unless($batch->teacher_id === $request->user()->id, 403);
+
+        $rows = $batch->lessonPlanEntries()->orderBy('sort_order')->orderBy('id')->get()
+            ->map(fn (LessonPlanEntry $entry, int $index): array => [
+                $index + 1, $entry->chapter_details, $entry->planned_dates, $entry->methodology,
+                $entry->completion_status?->label(), $entry->trainer_notes, $entry->manager_remarks,
+            ])->values()->all();
+
+        return $this->workbook(Str::slug($batch->name).'-lesson-plan.xlsx', $rows);
+    }
+
+    /**
+     * @param  list<list<mixed>>|null  $rows  Plan rows; null builds the template with its sample row.
+     */
+    private function workbook(string $filename, ?array $rows = null): StreamedResponse
+    {
         $book = new Spreadsheet;
         $sheet = $book->getActiveSheet()->setTitle('Lesson Plan');
         $sheet->fromArray(self::HEADERS, null, 'A1');
-        $sheet->fromArray(['SAMPLE', '(Number, name and key topics + grammar)', '1st Nov to 5th Nov', 'Discussion / textbook exercises / online exercises / debate / ball game / chart work, etc', 'Completed as planned / Not completed as planned', 'Notes for self / reason for not completion', 'Filled in by the Training Manager'], null, 'A2');
+        $rows === null
+            ? $sheet->fromArray(['SAMPLE', '(Number, name and key topics + grammar)', '1st Nov to 5th Nov', 'Discussion / textbook exercises / online exercises / debate / ball game / chart work, etc', 'Completed as planned / Not completed as planned', 'Notes for self / reason for not completion', 'Filled in by the Training Manager'], null, 'A2')
+            : $sheet->fromArray($rows, null, 'A2');
 
         foreach (['A' => 9, 'B' => 46, 'C' => 20, 'D' => 40, 'E' => 26, 'F' => 34, 'G' => 34] as $column => $width) {
             $sheet->getColumnDimension($column)->setWidth($width);
@@ -93,10 +142,12 @@ class LessonPlanController extends Controller
             'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => '031835']],
             'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER],
         ]);
-        $sheet->getStyle('A2:G2')->applyFromArray([
-            'font' => ['italic' => true, 'size' => 9, 'color' => ['rgb' => '595959']],
-            'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'EDEDED']],
-        ]);
+        if ($rows === null) {
+            $sheet->getStyle('A2:G2')->applyFromArray([
+                'font' => ['italic' => true, 'size' => 9, 'color' => ['rgb' => '595959']],
+                'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'EDEDED']],
+            ]);
+        }
         $sheet->getStyle('G3:G60')->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('D9F4FF');
         $sheet->getStyle('G1')->getFill()->getStartColor()->setRGB('2A80CC');
         $sheet->freezePane('A3');
@@ -108,7 +159,7 @@ class LessonPlanController extends Controller
 
         return response()->streamDownload(
             fn () => (new Xlsx($book))->save('php://output'),
-            'lesson-plan-template.xlsx',
+            $filename,
         );
     }
 
@@ -176,7 +227,7 @@ class LessonPlanController extends Controller
 
         $entry->update($this->validated($request));
 
-        $this->notifyIfBatchPlan($request, $entry);
+        $this->notifier->trainerUpdated($entry->batch, $request->user());
 
         return back()->with('success', 'Lesson plan updated.');
     }
@@ -187,44 +238,67 @@ class LessonPlanController extends Controller
 
         $entry->delete();
 
-        $this->notifyIfBatchPlan($request, $entry);
+        $this->notifier->trainerUpdated($entry->batch, $request->user());
 
         return back()->with('success', 'Removed.');
     }
 
     /**
-     * Copy a row into the trainer's private library so it can be reused in any batch.
+     * Keep the batch's chapter details and methodology as a reusable template.
      */
-    public function save(Request $request, LessonPlanEntry $entry): RedirectResponse
+    public function saveTemplate(Request $request, Batch $batch): RedirectResponse
     {
-        $this->authorizeOwner($request, $entry);
-        abort_if($entry->isSavedForReuse(), 403);
+        abort_unless($batch->teacher_id === $request->user()->id, 403);
 
-        LessonPlanEntry::query()->create([
-            'batch_id' => null,
-            'created_by' => $request->user()->id,
-            'chapter_details' => $entry->chapter_details,
-            'methodology' => $entry->methodology,
-            'trainer_notes' => $entry->trainer_notes,
+        $chapters = $batch->lessonPlanEntries()->orderBy('sort_order')->orderBy('id')->get()
+            ->map(fn (LessonPlanEntry $entry): array => [
+                'chapter_details' => $entry->chapter_details,
+                'methodology' => $entry->methodology,
+            ])->all();
+        abort_if($chapters === [], 422, 'Add a chapter first.');
+
+        LessonPlanTemplate::query()->create([
+            'user_id' => $request->user()->id,
+            'name' => $batch->name.' · '.now()->format('j M Y'),
+            'chapters' => $chapters,
         ]);
 
-        return back()->with('success', 'Saved for reuse.');
+        return back()->with('success', 'Plan saved for reuse.');
     }
 
-    private function notifyIfBatchPlan(Request $request, LessonPlanEntry $entry): void
+    /**
+     * Append a template's chapters to a batch; dates, status and notes are left for the trainer.
+     */
+    public function useTemplate(Request $request, Batch $batch, LessonPlanTemplate $template): RedirectResponse
     {
-        if (! $entry->isSavedForReuse()) {
-            $this->notifier->trainerUpdated($entry->batch, $request->user());
+        abort_unless($batch->teacher_id === $request->user()->id && $template->user_id === $request->user()->id, 403);
+
+        $order = $batch->lessonPlanEntries()->max('sort_order') ?? 0;
+        foreach ($template->chapters as $chapter) {
+            $batch->lessonPlanEntries()->create([
+                'created_by' => $request->user()->id,
+                'chapter_details' => $chapter['chapter_details'],
+                'methodology' => $chapter['methodology'],
+                'sort_order' => ++$order,
+            ]);
         }
+
+        $this->notifier->trainerUpdated($batch, $request->user());
+
+        return back()->with('success', count($template->chapters).' chapter(s) added from "'.$template->name.'".');
+    }
+
+    public function destroyTemplate(Request $request, LessonPlanTemplate $template): RedirectResponse
+    {
+        abort_unless($template->user_id === $request->user()->id, 403);
+        $template->delete();
+
+        return back()->with('success', 'Saved plan removed.');
     }
 
     private function authorizeOwner(Request $request, LessonPlanEntry $entry): void
     {
-        $owns = $entry->isSavedForReuse()
-            ? $entry->created_by === $request->user()->id
-            : $entry->batch?->teacher_id === $request->user()->id;
-
-        abort_unless($owns, 403);
+        abort_unless($entry->batch?->teacher_id === $request->user()->id, 403);
     }
 
     /**

@@ -19,6 +19,7 @@ use Illuminate\Support\Carbon;
  * @property string $title
  * @property string|null $instructions
  * @property Carbon|null $due_at
+ * @property int|null $time_limit_minutes
  * @property int $max_score
  * @property AssignmentStatus $status
  * @property bool $is_template
@@ -47,6 +48,7 @@ class Assignment extends Model
         'title',
         'instructions',
         'due_at',
+        'time_limit_minutes',
         'max_score',
         'status',
         'is_template',
@@ -66,6 +68,7 @@ class Assignment extends Model
     {
         return [
             'due_at' => 'datetime',
+            'time_limit_minutes' => 'integer',
             'max_score' => 'integer',
             'status' => AssignmentStatus::class,
             'is_template' => 'boolean',

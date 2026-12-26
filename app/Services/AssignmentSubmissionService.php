@@ -8,6 +8,7 @@ use App\Enums\UserRole;
 use App\Models\Assignment;
 use App\Models\AssignmentAnswer;
 use App\Models\AssignmentQuestion;
+use App\Models\AssignmentStart;
 use App\Models\AssignmentSubmission;
 use App\Models\User;
 use App\Notifications\AssignmentGraded;
@@ -59,7 +60,7 @@ class AssignmentSubmissionService
     /**
      * @param  list<array{question_id: int, selected_index?: int, text?: string}>  $answers
      */
-    public function submit(User $student, Assignment $assignment, array $answers): AssignmentSubmission
+    public function submit(User $student, Assignment $assignment, array $answers, bool $auto = false): AssignmentSubmission
     {
         if (! $student->isStudent()) {
             throw ValidationException::withMessages([
@@ -79,14 +80,35 @@ class AssignmentSubmissionService
             ]);
         }
 
+        $timedOut = false;
+
+        if ($assignment->time_limit_minutes !== null) {
+            $start = AssignmentStart::query()->where('assignment_id', $assignment->id)->where('student_id', $student->id)->first();
+
+            if ($start === null) {
+                throw ValidationException::withMessages([
+                    'assignment' => 'Press Start before answering this timed assignment.',
+                ]);
+            }
+
+            // Past the limit plus a short grace for slow connections, nothing the student sends is accepted.
+            if (now()->greaterThan($start->endsAt($assignment->time_limit_minutes)->addSeconds(AssignmentStart::GRACE_SECONDS))) {
+                $answers = [];
+                $auto = true;
+            }
+
+            $timedOut = $auto;
+        }
+
         $assignment->load('questions');
 
-        return DB::transaction(function () use ($student, $assignment, $answers): AssignmentSubmission {
+        return DB::transaction(function () use ($student, $assignment, $answers, $timedOut): AssignmentSubmission {
             $submission = AssignmentSubmission::query()->create([
                 'assignment_id' => $assignment->id,
                 'student_id' => $student->id,
                 'status' => AssignmentSubmissionStatus::Submitted,
                 'submitted_at' => now(),
+                'timed_out' => $timedOut,
             ]);
 
             $answersByQuestion = collect($answers)->keyBy('question_id');
@@ -95,12 +117,26 @@ class AssignmentSubmissionService
                 $answerData = $answersByQuestion->get($question->id);
 
                 if ($answerData === null) {
+                    if ($timedOut) {
+                        continue;
+                    }
+
                     throw ValidationException::withMessages([
                         "answers.{$question->id}" => 'This question requires an answer.',
                     ]);
                 }
 
-                $storedAnswer = $this->normalizeAnswer($question, $answerData);
+                try {
+                    $storedAnswer = $this->normalizeAnswer($question, $answerData);
+                } catch (ValidationException $exception) {
+                    // When time runs out, half-finished answers are skipped instead of blocking the submission.
+                    if ($timedOut) {
+                        continue;
+                    }
+
+                    throw $exception;
+                }
+
                 $isCorrect = $this->evaluateMcq($question, $storedAnswer);
 
                 AssignmentAnswer::query()->create([

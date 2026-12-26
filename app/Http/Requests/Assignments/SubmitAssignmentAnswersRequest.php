@@ -17,7 +17,8 @@ class SubmitAssignmentAnswersRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'answers' => ['required', 'array', 'min:1'],
+            'answers' => ['present', 'array'],
+            'auto' => ['nullable', 'boolean'],
             'answers.*.question_id' => ['required', 'integer', 'exists:assignment_questions,id'],
             'answers.*.selected_index' => ['nullable', 'integer', 'min:0'],
             'answers.*.text' => ['nullable', 'string', 'max:5000'],

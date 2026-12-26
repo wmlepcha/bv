@@ -32,6 +32,16 @@ return [
             'changefreq' => 'monthly',
             'priority' => '0.9',
         ],
+        'contact' => [
+            'path' => '/contact',
+            'changefreq' => 'monthly',
+            'priority' => '0.5',
+        ],
+        'terms' => [
+            'path' => '/terms',
+            'changefreq' => 'monthly',
+            'priority' => '0.3',
+        ],
         'projects' => [
             'path' => '/success-stories',
             'changefreq' => 'monthly',

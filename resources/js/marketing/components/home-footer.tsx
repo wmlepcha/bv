@@ -8,6 +8,11 @@ export function HomeFooter() {
     return (
         <footer className="border-t border-border bg-muted/20 px-4 pt-16 pb-8 sm:px-6 sm:pt-24 sm:pb-10">
             <div className="mx-auto max-w-7xl 2xl:max-w-[90rem]">
+                <nav aria-label="Company information" className="mb-8 flex flex-wrap gap-6 text-sm">
+                    <a href="/about" className="py-2 underline underline-offset-4 hover:text-primary">About Us</a>
+                    <a href="/contact" className="py-2 underline underline-offset-4 hover:text-primary">Contact</a>
+                    <a href="/terms" className="py-2 underline underline-offset-4 hover:text-primary">Terms and Policy</a>
+                </nav>
                 <h2 className="changa-one-regular animate-in fade-in duration-700 text-2xl tracking-tight md:text-3xl">
                     Contact
                 </h2>

@@ -104,9 +104,22 @@ class WhatsAppNotificationService
             $phone = substr($phone, strlen('whatsapp:'));
         }
 
+        $phone = trim($phone);
+        $hasCountryCode = str_starts_with($phone, '+') || str_starts_with($phone, '00');
         $digits = preg_replace('/\D+/', '', $phone) ?? '';
 
-        if (str_starts_with($digits, '91') && strlen($digits) === 12) {
+        if (str_starts_with($phone, '00')) {
+            $digits = substr($digits, 2);
+        }
+
+        $isIndianPrefix = str_starts_with($digits, '91') && strlen($digits) === 12;
+
+        // A number written with a country code that is not India's: send it as given.
+        if ($hasCountryCode && ! $isIndianPrefix) {
+            return preg_match('/^[1-9]\d{7,14}$/', $digits) === 1 ? '+'.$digits : null;
+        }
+
+        if ($isIndianPrefix) {
             $digits = substr($digits, 2);
         }
 

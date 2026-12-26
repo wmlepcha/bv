@@ -39,15 +39,12 @@ class LessonPlanController extends Controller
                 ->get()
                 ->map(fn (LessonPlanEntry $entry): array => LessonPlanPresenter::entry($entry))
                 ->values(),
-            'saved' => [],
             'statuses' => LessonPlanPresenter::statuses(),
         ]);
     }
 
     public function remarks(Request $request, LessonPlanEntry $entry): RedirectResponse
     {
-        abort_if($entry->isSavedForReuse(), 404);
-
         $entry->update($request->validate([
             'manager_remarks' => ['nullable', 'string', 'max:2000'],
         ]));

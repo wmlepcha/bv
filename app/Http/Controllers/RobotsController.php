@@ -12,6 +12,7 @@ class RobotsController extends Controller
 
         $content = <<<TXT
 User-agent: *
+Content-Signal: search=yes, ai-train=no
 Disallow: /dashboard
 Disallow: /settings
 Disallow: /login

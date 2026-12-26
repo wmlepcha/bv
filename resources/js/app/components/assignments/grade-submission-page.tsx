@@ -48,7 +48,8 @@ export default function GradeSubmissionPage({
     const selectedAnnotation = useMemo(
         () =>
             grading.annotations.find(
-                (annotation) => annotation.clientId === grading.selectedClientId,
+                (annotation) =>
+                    annotation.clientId === grading.selectedClientId,
             ) ?? null,
         [grading.annotations, grading.selectedClientId],
     );
@@ -107,6 +108,16 @@ export default function GradeSubmissionPage({
                         <p className="text-sm text-muted-foreground">
                             {assignment.title}
                         </p>
+                        {submission.timed_out && (
+                            <p className="mt-2 inline-flex rounded-full bg-amber-500/15 px-3 py-1 text-xs font-medium text-amber-700 dark:text-amber-400">
+                                Timed out: submitted automatically when time ran
+                                out
+                                {assignment.time_limit_minutes
+                                    ? ` (${assignment.time_limit_minutes} min limit)`
+                                    : ''}
+                                . Unanswered questions were left blank.
+                            </p>
+                        )}
                     </div>
 
                     {assignment.has_audio && (
@@ -142,7 +153,8 @@ export default function GradeSubmissionPage({
 
                     <div className="rounded-xl border border-border/70 p-4">
                         <p className="text-sm">
-                            Auto-calculated: {autoScore} / {assignment.max_score}
+                            Auto-calculated: {autoScore} /{' '}
+                            {assignment.max_score}
                         </p>
                         <div className="mt-3 grid gap-3">
                             <div className="grid gap-2">
@@ -168,11 +180,15 @@ export default function GradeSubmissionPage({
                                 Override auto-calculated score
                             </label>
                             <div className="grid gap-2">
-                                <Label htmlFor="feedback">Overall feedback</Label>
+                                <Label htmlFor="feedback">
+                                    Overall feedback
+                                </Label>
                                 <Textarea
                                     id="feedback"
                                     value={feedback}
-                                    onChange={(e) => setFeedback(e.target.value)}
+                                    onChange={(e) =>
+                                        setFeedback(e.target.value)
+                                    }
                                     rows={4}
                                 />
                             </div>

@@ -136,7 +136,7 @@ export function SidebarSearch({ navItems }: { navItems: NavItem[] }) {
                     onFocus={() => setOpen(true)}
                     placeholder="Search"
                     aria-label="Search"
-                    className="h-10 w-full rounded-full border-0 bg-muted/70 pr-3 pl-10 text-sm text-nav-rail-foreground placeholder:text-nav-rail-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                    className="h-10 w-full rounded-full border-0 bg-nav-rail-foreground/[0.06] pr-3 pl-10 text-sm text-nav-rail-foreground placeholder:text-nav-rail-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                 />
             </div>
 

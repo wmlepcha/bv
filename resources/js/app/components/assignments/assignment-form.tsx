@@ -14,12 +14,14 @@ import {
     validateSections,
     ASSIGNMENT_AUDIO_MAX_BYTES,
 } from '@app/components/assignments/assignment-validation';
+import { DueDatePicker } from '@app/components/assignments/due-date-picker';
 import {
     WorksheetBuilder,
     sectionsFromAssignment,
     serializeSections,
     serializeSectionsForJson,
 } from '@app/components/assignments/question-builder';
+import SearchableSelect from '@app/components/searchable-select';
 import type {
     AssignmentData,
     BatchOption,
@@ -54,6 +56,7 @@ const DETAILS_ERROR_KEYS = [
     'title',
     'batch_id',
     'due_at',
+    'time_limit_minutes',
     'audio',
     'instructions',
 ] as const;
@@ -160,6 +163,8 @@ export function AssignmentForm({
         title: assignment?.title ?? '',
         instructions: assignment?.instructions ?? '',
         due_at: assignment?.due_at ? assignment.due_at.slice(0, 16) : '',
+        time_limit_minutes:
+            assignment?.time_limit_minutes ?? ('' as number | ''),
         target_type: targetType,
         student_ids: studentIds,
         sections: serializeSections(initialSections),
@@ -372,9 +377,7 @@ export function AssignmentForm({
                 );
                 payload.sections = sections.map((section) => ({
                     questions: section.questions.map((question) =>
-                        question.mediaFile
-                            ? { media: question.mediaFile }
-                            : {},
+                        question.mediaFile ? { media: question.mediaFile } : {},
                     ),
                 }));
             } else {
@@ -412,43 +415,47 @@ export function AssignmentForm({
     };
 
     return (
-        <form onSubmit={submit} noValidate className="grid gap-6">
-            <div
-                className="flex flex-wrap gap-1 rounded-lg bg-muted p-1"
-                role="tablist"
-                aria-label="Assignment steps"
-            >
-                {STEPS.map((item, index) => {
-                    const active = item.id === step;
+        <form onSubmit={submit} noValidate className="grid gap-6 [&>*]:min-w-0">
+            <div className="sticky top-[var(--app-top-h,0px)] z-20 -mx-2 bg-background/90 px-2 py-2 backdrop-blur-xl sm:-mx-4 sm:px-4">
+                <div
+                    className="flex gap-1 rounded-xl bg-muted p-1"
+                    role="tablist"
+                    aria-label="Assignment steps"
+                >
+                    {STEPS.map((item, index) => {
+                        const active = item.id === step;
 
-                    return (
-                        <button
-                            key={item.id}
-                            type="button"
-                            role="tab"
-                            aria-selected={active}
-                            onClick={() => goToStep(item.id)}
-                            className={cn(
-                                'flex flex-1 items-center justify-center gap-2 rounded-md px-3 py-2 text-sm transition-colors',
-                                active
-                                    ? 'bg-background text-foreground shadow-xs'
-                                    : 'text-muted-foreground hover:bg-background/60 hover:text-foreground',
-                            )}
-                        >
-                            <span
+                        return (
+                            <button
+                                key={item.id}
+                                type="button"
+                                role="tab"
+                                aria-selected={active}
+                                onClick={() => goToStep(item.id)}
                                 className={cn(
-                                    'flex size-5 items-center justify-center rounded-full text-xs font-medium',
+                                    'flex flex-1 items-center justify-center gap-2 rounded-md px-3 py-2 text-sm transition-colors',
                                     active
-                                        ? 'bg-primary text-primary-foreground'
-                                        : 'bg-muted-foreground/20',
+                                        ? 'bg-background text-foreground shadow-xs'
+                                        : 'text-muted-foreground hover:bg-background/60 hover:text-foreground',
                                 )}
                             >
-                                {index + 1}
-                            </span>
-                            <span className="font-medium">{item.label}</span>
-                        </button>
-                    );
-                })}
+                                <span
+                                    className={cn(
+                                        'flex size-5 items-center justify-center rounded-full text-xs font-medium',
+                                        active
+                                            ? 'bg-primary text-primary-foreground'
+                                            : 'bg-muted-foreground/20',
+                                    )}
+                                >
+                                    {index + 1}
+                                </span>
+                                <span className="font-medium">
+                                    {item.label}
+                                </span>
+                            </button>
+                        );
+                    })}
+                </div>
             </div>
 
             {step === 'details' && (
@@ -456,24 +463,18 @@ export function AssignmentForm({
                     {(!assignment || isDuplicate) && (
                         <div className="grid gap-2">
                             <Label htmlFor="batch_id">Batch</Label>
-                            <select
-                                id="batch_id"
-                                className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
-                                value={batchId || ''}
-                                onChange={(e) =>
-                                    setBatchId(Number(e.target.value))
-                                }
-                            >
-                                {isDuplicate && (
-                                    <option value="">Select a batch</option>
-                                )}
-                                {batches.map((batch) => (
-                                    <option key={batch.id} value={batch.id}>
-                                        {batch.name} ({batch.language}{' '}
-                                        {batch.level})
-                                    </option>
-                                ))}
-                            </select>
+                            <SearchableSelect
+                                title="Select batch"
+                                placeholder="Select a batch"
+                                searchable={batches.length > 8}
+                                value={batchId ? String(batchId) : ''}
+                                onChange={(value) => setBatchId(Number(value))}
+                                options={batches.map((batch) => ({
+                                    value: String(batch.id),
+                                    label: batch.name,
+                                    hint: `${batch.language} ${batch.level}`,
+                                }))}
+                            />
                             <InputError message={form.errors.batch_id} />
                         </div>
                     )}
@@ -488,9 +489,7 @@ export function AssignmentForm({
                                 form.setData('title', e.target.value);
                             }}
                         />
-                        <InputError
-                            message={titleError ?? form.errors.title}
-                        />
+                        <InputError message={titleError ?? form.errors.title} />
                     </div>
 
                     <div className="grid gap-2">
@@ -508,15 +507,41 @@ export function AssignmentForm({
 
                     <div className="grid gap-2">
                         <Label htmlFor="due_at">Due date</Label>
-                        <Input
+                        <DueDatePicker
                             id="due_at"
-                            type="datetime-local"
                             value={form.data.due_at}
-                            onChange={(e) =>
-                                form.setData('due_at', e.target.value)
-                            }
+                            onChange={(value) => form.setData('due_at', value)}
                         />
                         <InputError message={form.errors.due_at} />
+                    </div>
+
+                    <div className="grid gap-2">
+                        <Label htmlFor="time_limit_minutes">
+                            Time limit in minutes (optional)
+                        </Label>
+                        <Input
+                            id="time_limit_minutes"
+                            type="number"
+                            min={1}
+                            max={600}
+                            inputMode="numeric"
+                            placeholder="No time limit"
+                            value={form.data.time_limit_minutes}
+                            onChange={(e) =>
+                                form.setData(
+                                    'time_limit_minutes',
+                                    e.target.value === ''
+                                        ? ''
+                                        : Number(e.target.value),
+                                )
+                            }
+                        />
+                        <p className="text-xs text-muted-foreground">
+                            Students press Start and a countdown begins. When it
+                            reaches zero, their answers are submitted
+                            automatically.
+                        </p>
+                        <InputError message={form.errors.time_limit_minutes} />
                     </div>
 
                     <div className="grid gap-2">
@@ -545,7 +570,9 @@ export function AssignmentForm({
                                     file !== null &&
                                     file.size > ASSIGNMENT_AUDIO_MAX_BYTES
                                 ) {
-                                    toast.error('Audio must be 20MB or smaller.');
+                                    toast.error(
+                                        'Audio must be 20MB or smaller.',
+                                    );
                                     e.target.value = '';
                                     form.setData('audio', null);
 
@@ -586,11 +613,17 @@ export function AssignmentForm({
             )}
 
             {step === 'worksheet' && (
-                <div className="grid gap-3" role="tabpanel">
-                    <p className="text-sm text-muted-foreground">
-                        Complete each item before adding another. Double-click a
-                        tab to rename it.
-                    </p>
+                <div className="grid gap-3 [&>*]:min-w-0" role="tabpanel">
+                    <div>
+                        <h2 className="text-lg font-semibold">
+                            Build the worksheet
+                        </h2>
+                        <p className="mt-0.5 text-sm text-muted-foreground">
+                            Split it into sections (for example A: Vocabulary,
+                            B: Grammar). Each section holds items: questions or
+                            files students answer.
+                        </p>
+                    </div>
                     <WorksheetBuilder
                         value={sections}
                         onChange={(next) => {

@@ -75,7 +75,15 @@
         @endphp
         @vite(['resources/css/app.css', 'resources/js/app.tsx', $pageScript])
         <x-inertia::head>
-            <title>{{ \App\Support\Brand::trademarkedName() }}</title>
+            @if(isset($homeDiscovery))
+                <title inertia>{{ $page['props']['homePage']['seo']['title'] }} - {{ \App\Support\Brand::trademarkedName() }}</title>
+                <meta inertia="description" name="description" content="{{ $homeDiscovery->description() }}">
+                <link inertia="canonical" rel="canonical" href="{{ rtrim(config('app.url'), '/') }}/">
+                <link rel="alternate" type="text/markdown" href="{{ rtrim(config('app.url'), '/') }}/index.md">
+                <script inertia="json-ld" type="application/ld+json">{!! json_encode($homeDiscovery->homeJsonLd(), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES) !!}</script>
+            @else
+                <title>{{ \App\Support\Brand::trademarkedName() }}</title>
+            @endif
         </x-inertia::head>
     </head>
     <body class="font-sans antialiased">

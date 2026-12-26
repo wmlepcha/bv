@@ -29,7 +29,7 @@ function HeadingSection({ content }: { content: Record<string, unknown> }) {
 
     switch (level) {
         case 1:
-            return <h1 className={className}>{text}</h1>;
+            return <h2 className={className}>{text}</h2>;
         case 2:
             return <h2 className={className}>{text}</h2>;
         case 3:

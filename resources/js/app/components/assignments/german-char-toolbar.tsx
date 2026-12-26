@@ -15,7 +15,7 @@ export function GermanCharToolbar({
                     type="button"
                     variant="outline"
                     size="sm"
-                    className="h-7 min-w-7 px-2 font-serif"
+                    className="h-7 min-w-7 border-[#2A80CC]/40 bg-[#2A80CC]/10 px-2 font-serif text-[#0959B5] hover:border-[#2A80CC] hover:bg-[#2A80CC] hover:text-white dark:text-[#6FB1EE]"
                     onClick={() => onInsert(char)}
                 >
                     {char}

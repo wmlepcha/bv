@@ -217,5 +217,6 @@ export function useGradingAnnotations(initial: SubmissionAnnotation[]) {
         autoFocusClientId,
         focusMemo,
         clearMemoFocus,
+        recolorSelected,
     };
 }

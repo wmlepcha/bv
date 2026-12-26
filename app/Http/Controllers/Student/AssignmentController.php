@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Assignments\SubmitAssignmentAnswersRequest;
 use App\Models\Assignment;
 use App\Models\AssignmentQuestion;
+use App\Models\AssignmentStart;
 use App\Models\AssignmentSubmission;
 use App\Services\AssignmentAudioService;
 use App\Services\AssignmentQuestionMediaService;
@@ -61,8 +62,33 @@ class AssignmentController extends Controller
             return redirect()->route('student.assignments.submission', $assignment);
         }
 
+        $timer = null;
+
+        if ($assignment->time_limit_minutes !== null && $submission === null) {
+            $start = AssignmentStart::query()->where('assignment_id', $assignment->id)->where('student_id', $user->id)->first();
+            $endsAt = $start?->endsAt($assignment->time_limit_minutes);
+
+            // Time ran out while the student was away: close it with whatever there is (nothing was saved).
+            if ($endsAt !== null && now()->greaterThan($endsAt)) {
+                $this->submissions->submit($user, $assignment, [], true);
+
+                return redirect()->route('student.assignments.show', $assignment)->with('success', 'Time is up. Your assignment was submitted.');
+            }
+
+            $timer = ['minutes' => $assignment->time_limit_minutes, 'ends_at' => $endsAt?->toIso8601String(), 'now' => now()->toIso8601String()];
+        }
+
+        $data = AssignmentPresenter::assignment($assignment);
+
+        // A timed assignment's questions stay hidden until the student presses Start.
+        if ($timer !== null && $timer['ends_at'] === null) {
+            $data['sections'] = [];
+            $data['questions'] = [];
+        }
+
         return Inertia::render('app/student/assignments/show', [
-            'assignment' => AssignmentPresenter::assignment($assignment),
+            'timer' => $timer,
+            'assignment' => $data,
             'hasSubmitted' => $submission !== null,
             'submission' => $submission !== null
                 ? AssignmentPresenter::submission($submission, false)
@@ -75,11 +101,24 @@ class AssignmentController extends Controller
         $user = $request->user();
         abort_unless($user !== null && $user->isStudent(), 403);
 
-        $this->submissions->submit($user, $assignment, $request->validated('answers'));
+        $this->submissions->submit($user, $assignment, $request->validated('answers'), $request->boolean('auto'));
 
         return redirect()
             ->route('student.assignments.show', $assignment)
             ->with('success', 'Assignment submitted.');
+    }
+
+    public function start(Request $request, Assignment $assignment): RedirectResponse
+    {
+        $user = $request->user();
+        abort_unless($user !== null && $this->assignments->isVisibleToStudent($assignment, $user), 403);
+        abort_if($assignment->time_limit_minutes === null, 404);
+
+        if (! AssignmentSubmission::query()->where('assignment_id', $assignment->id)->where('student_id', $user->id)->exists()) {
+            AssignmentStart::query()->firstOrCreate(['assignment_id' => $assignment->id, 'student_id' => $user->id], ['started_at' => now()]);
+        }
+
+        return redirect()->route('student.assignments.show', $assignment);
     }
 
     public function submission(Request $request, Assignment $assignment): Response

@@ -7,13 +7,16 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Assignments\DuplicateAssignmentRequest;
 use App\Http\Requests\Assignments\GradeAssignmentSubmissionRequest;
 use App\Http\Requests\Assignments\StoreAssignmentRequest;
+use App\Http\Requests\Assignments\StoreBankQuestionRequest;
 use App\Http\Requests\Assignments\UpdateAssignmentRequest;
 use App\Models\Assignment;
+use App\Models\AssignmentBankQuestion;
 use App\Models\AssignmentQuestion;
 use App\Models\AssignmentSubmission;
 use App\Models\Batch;
 use App\Models\User;
 use App\Services\AssignmentAudioService;
+use App\Services\AssignmentQuestionBankService;
 use App\Services\AssignmentQuestionMediaService;
 use App\Services\AssignmentService;
 use App\Services\AssignmentSubmissionService;
@@ -30,6 +33,7 @@ class AssignmentController extends Controller
         private readonly AssignmentSubmissionService $submissions,
         private readonly AssignmentAudioService $audio,
         private readonly AssignmentQuestionMediaService $questionMedia,
+        private readonly AssignmentQuestionBankService $questionBank,
     ) {}
 
     public function index(Request $request): Response
@@ -71,9 +75,56 @@ class AssignmentController extends Controller
         abort_unless($user !== null && $user->isTeacher(), 403);
 
         return Inertia::render('app/teacher/assignments/create', [
+            'questionBank' => $this->bankPayload($user),
             'batches' => AssignmentPresenter::batchesFor($user),
             'batchStudents' => $this->batchStudentsMap($user),
         ]);
+    }
+
+    public function questionBank(Request $request): Response
+    {
+        $user = $request->user();
+        abort_unless($user !== null && $user->isTeacher(), 403);
+
+        return Inertia::render('app/teacher/assignments/question-bank', [
+            'questionBank' => $this->bankPayload($user),
+        ]);
+    }
+
+    public function storeBankQuestion(StoreBankQuestionRequest $request): RedirectResponse
+    {
+        $this->questionBank->save($request->user(), $request->validated(), $request->file('media'));
+
+        return back()->with('success', 'Saved to your question bank.');
+    }
+
+    public function updateBankQuestion(StoreBankQuestionRequest $request, AssignmentBankQuestion $bankQuestion): RedirectResponse
+    {
+        abort_unless($bankQuestion->user_id === $request->user()->id, 403);
+        $this->questionBank->update($bankQuestion, $request->validated(), $request->file('media'));
+
+        return back()->with('success', 'Question updated.');
+    }
+
+    public function destroyBankQuestion(Request $request, AssignmentBankQuestion $bankQuestion): RedirectResponse
+    {
+        abort_unless($bankQuestion->user_id === $request->user()->id, 403);
+        $this->questionBank->delete($bankQuestion);
+
+        return back()->with('success', 'Removed from your question bank.');
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function bankPayload(User $user): array
+    {
+        return AssignmentBankQuestion::query()->where('user_id', $user->id)->latest('id')->get()
+            ->map(fn (AssignmentBankQuestion $item): array => [
+                ...AssignmentPresenter::question($item->asQuestion(), true),
+                'bank_id' => $item->id,
+                'saved_at' => $item->created_at?->diffForHumans(),
+            ])->values()->all();
     }
 
     public function store(StoreAssignmentRequest $request): RedirectResponse
@@ -136,6 +187,7 @@ class AssignmentController extends Controller
         abort_unless($this->assignments->actorCanViewAssignment($user, $assignment), 403);
 
         return Inertia::render('app/teacher/assignments/duplicate', [
+            'questionBank' => $this->bankPayload($user),
             'source' => AssignmentPresenter::assignment($assignment, true, true),
             'batches' => AssignmentPresenter::batchesFor($user),
             'batchStudents' => $this->batchStudentsMap($user),
@@ -200,6 +252,7 @@ class AssignmentController extends Controller
         );
 
         return Inertia::render('app/teacher/assignments/edit', [
+            'questionBank' => $this->bankPayload($user),
             'assignment' => AssignmentPresenter::assignment($assignment, true, true),
             'batches' => AssignmentPresenter::batchesFor($user),
             'batchStudents' => $this->batchStudentsMap($user),

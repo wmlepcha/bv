@@ -6,6 +6,8 @@ use App\Enums\RegistrationPurpose;
 use App\Enums\SpecialId;
 use App\Models\User;
 use App\Notifications\StudentRegistered;
+use App\Support\IndianStates;
+use App\Support\InternationalCountries;
 use Illuminate\Auth\Events\Verified;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -81,6 +83,95 @@ class StudentRegistrationTest extends TestCase
         );
         $this->assertNotNull($user->studentProfile);
         $this->assertSame(RegistrationPurpose::TrainingAndPlacement, $user->studentProfile->registration_purpose);
+    }
+
+    public function test_international_students_register_with_a_country_code_in_their_candidate_id(): void
+    {
+        $this->post(route('student.register.store'), $this->validPayload([
+            'email' => 'tandin@example.com',
+            'student_type' => 'international',
+            'state' => null,
+            'country' => 'Bhutan',
+            'special_id' => 'PP',
+        ]))->assertSessionHasNoErrors();
+
+        $user = User::query()->where('email', 'tandin@example.com')->firstOrFail();
+        $this->assertSame('BT', $user->state_code);
+        $this->assertSame('BT-PP-'.now()->year.'-01', $user->student_number);
+    }
+
+    public function test_other_country_needs_a_typed_name_and_is_stored_with_a_shared_code(): void
+    {
+        $this->post(route('student.register.store'), $this->validPayload([
+            'student_type' => 'international',
+            'state' => null,
+            'country' => 'Other',
+        ]))->assertSessionHasErrors('other_country');
+
+        $this->post(route('student.register.store'), $this->validPayload([
+            'email' => 'sri@example.com',
+            'student_type' => 'international',
+            'state' => null,
+            'country' => 'Other',
+            'other_country' => 'Sri Lanka',
+            'special_id' => 'CZ',
+        ]))->assertSessionHasNoErrors();
+
+        $user = User::query()->where('email', 'sri@example.com')->firstOrFail();
+        $this->assertSame('OT', $user->state_code);
+        $this->assertSame('Sri Lanka', $user->country_name);
+        $this->assertStringStartsWith('OT-CZ-', $user->student_number);
+    }
+
+    public function test_each_student_type_only_accepts_its_own_id_documents(): void
+    {
+        $international = ['student_type' => 'international', 'state' => null, 'country' => 'Nepal'];
+
+        $this->post(route('student.register.store'), $this->validPayload([...$international, 'special_id' => 'COI']))
+            ->assertSessionHasErrors('special_id');
+        $this->post(route('student.register.store'), $this->validPayload(['special_id' => 'PP']))
+            ->assertSessionHasErrors('special_id');
+
+        $this->post(route('student.register.store'), $this->validPayload([...$international, 'email' => 'pp@example.com', 'special_id' => 'PO']))
+            ->assertSessionHasNoErrors();
+        $this->assertStringStartsWith('NP-PO-', User::query()->where('email', 'pp@example.com')->firstOrFail()->student_number);
+        $this->flushSession();
+    }
+
+    public function test_international_id_documents_include_class_12_and_national_identity_card(): void
+    {
+        $international = ['student_type' => 'international', 'state' => null, 'country' => 'Nepal'];
+        $this->assertSame(['PP', 'PO', 'CZ', 'C12', 'NIC', 'OTH'], array_map(fn ($id) => $id->value, SpecialId::forInternational()));
+        $this->post(route('student.register.store'), $this->validPayload([...$international, 'email' => 'nic@example.com', 'special_id' => 'NIC']))
+            ->assertSessionHasNoErrors();
+        $this->assertStringStartsWith('NP-NIC-', User::query()->where('email', 'nic@example.com')->firstOrFail()->student_number);
+    }
+
+    public function test_the_chosen_list_must_match_the_student_type(): void
+    {
+        $this->post(route('student.register.store'), $this->validPayload([
+            'student_type' => 'international',
+            'state' => 'Sikkim',
+        ]))->assertSessionHasErrors('country');
+
+        $this->post(route('student.register.store'), $this->validPayload([
+            'student_type' => 'indian',
+            'state' => null,
+            'country' => 'Nepal',
+        ]))->assertSessionHasErrors('state');
+
+        $this->post(route('student.register.store'), $this->validPayload([
+            'student_type' => 'international',
+            'country' => 'Narnia',
+        ]))->assertSessionHasErrors('country');
+
+        $this->assertGuest();
+    }
+
+    public function test_country_codes_never_clash_with_indian_state_codes(): void
+    {
+        $this->assertSame([], array_intersect(InternationalCountries::codes(), IndianStates::codes()));
+        $this->assertSame(count(InternationalCountries::codes()), count(array_unique(InternationalCountries::codes())));
     }
 
     public function test_registration_requires_state_special_id_and_purpose(): void

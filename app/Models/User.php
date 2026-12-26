@@ -34,6 +34,7 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property string $password
  * @property UserRole $role
  * @property string|null $state_code
+ * @property string|null $country_name
  * @property SpecialId|null $special_id
  * @property int|null $registration_year
  * @property string|null $student_number

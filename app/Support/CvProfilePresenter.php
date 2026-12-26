@@ -28,7 +28,7 @@ class CvProfilePresenter
             'email' => $user->email,
             'state_code' => $user->state_code,
             'state_name' => $user->state_code
-                ? (IndianStates::codeToNameMap()[$user->state_code] ?? $user->state_code)
+                ? ($user->country_name ?: (RegistrationRegions::nameForCode($user->state_code) ?? $user->state_code))
                 : null,
             'special_id' => $user->special_id?->value,
             'special_id_label' => $user->special_id?->label(),

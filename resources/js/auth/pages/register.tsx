@@ -8,6 +8,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { cn } from '@/lib/utils';
 import { login } from '@/routes';
 import { store } from '@/routes/student/register';
+import SearchableSelect from '@app/components/searchable-select';
 import InputError from '@shared/components/input-error';
 import PasswordInput from '@shared/components/password-input';
 import { PrivateSeoHead } from '@shared/components/seo-head';
@@ -30,7 +31,10 @@ const FIELD_STEP: Record<string, number> = {
     first_name: 0,
     last_name: 0,
     email: 0,
+    student_type: 1,
     state: 1,
+    country: 1,
+    other_country: 1,
     special_id: 1,
     registration_purpose: 1,
     password: 2,
@@ -38,14 +42,55 @@ const FIELD_STEP: Record<string, number> = {
     'cf-turnstile-response': 2,
 };
 
-const selectClassName =
-    'flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 max-sm:h-12 max-sm:text-base dark:bg-input/30';
+/** A modern searchable picker that still posts a normal form field and blocks Next when empty. */
+function FormSelect({
+    name,
+    placeholder,
+    options,
+    onValueChange,
+}: {
+    name: string;
+    placeholder: string;
+    options: { value: string; label: string }[];
+    onValueChange?: (value: string) => void;
+}) {
+    const [value, setValue] = useState('');
+
+    return (
+        <div className="relative">
+            <SearchableSelect
+                title={placeholder}
+                placeholder={placeholder}
+                searchPlaceholder="Search"
+                searchable={options.length > 8}
+                className="h-9 rounded-md bg-transparent px-3 shadow-xs max-sm:h-12 max-sm:text-base"
+                value={value}
+                options={options}
+                onChange={(next) => {
+                    setValue(next);
+                    onValueChange?.(next);
+                }}
+            />
+            <input
+                name={name}
+                value={value}
+                required
+                readOnly
+                tabIndex={-1}
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 h-full w-full opacity-0"
+            />
+        </div>
+    );
+}
 
 type Props = {
     passwordRules: string;
     portal: 'student';
     states: string[];
+    countries: string[];
     specialIds: SpecialIdOption[];
+    internationalSpecialIds: SpecialIdOption[];
     purposes: PurposeOption[];
     turnstileSiteKey: string | null;
     formToken: string;
@@ -54,13 +99,19 @@ type Props = {
 export default function Register({
     passwordRules,
     states,
+    countries,
     specialIds,
+    internationalSpecialIds,
     purposes,
     turnstileSiteKey,
     formToken,
 }: Props) {
     const [turnstileResetKey, setTurnstileResetKey] = useState(0);
     const [step, setStep] = useState(0);
+    const [country, setCountry] = useState('');
+    const [studentType, setStudentType] = useState<'indian' | 'international'>(
+        'indian',
+    );
     const stepsRef = useRef<HTMLDivElement>(null);
     const isLastStep = step === STEPS.length - 1;
 
@@ -214,51 +265,117 @@ export default function Register({
                                 className={cn('grid gap-6', stepClassName(1))}
                             >
                                 <div className="grid gap-2">
-                                    <Label htmlFor="state">State</Label>
-                                    <select
-                                        id="state"
-                                        name="state"
-                                        required
-                                        tabIndex={4}
-                                        defaultValue=""
-                                        className={selectClassName}
+                                    <Label id="student-type-label">
+                                        I am registering as
+                                    </Label>
+                                    <div
+                                        role="radiogroup"
+                                        aria-labelledby="student-type-label"
+                                        className="grid grid-cols-2 gap-2"
                                     >
-                                        <option value="" disabled>
-                                            Select your state
-                                        </option>
-                                        {states.map((state) => (
-                                            <option key={state} value={state}>
-                                                {state}
-                                            </option>
+                                        {(
+                                            [
+                                                ['indian', 'Indian student'],
+                                                [
+                                                    'international',
+                                                    'International student',
+                                                ],
+                                            ] as const
+                                        ).map(([value, label]) => (
+                                            <label
+                                                key={value}
+                                                className={cn(
+                                                    'flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm transition',
+                                                    studentType === value
+                                                        ? 'border-primary bg-primary/10 font-medium'
+                                                        : 'border-input hover:border-primary',
+                                                )}
+                                            >
+                                                <input
+                                                    type="radio"
+                                                    name="student_type"
+                                                    value={value}
+                                                    checked={
+                                                        studentType === value
+                                                    }
+                                                    onChange={() => {
+                                                        setStudentType(value);
+                                                        setCountry('');
+                                                    }}
+                                                    className="accent-primary"
+                                                />
+                                                {label}
+                                            </label>
                                         ))}
-                                    </select>
-                                    <InputError message={errors.state} />
+                                    </div>
+                                    <InputError message={errors.student_type} />
                                 </div>
+
+                                {studentType === 'indian' ? (
+                                    <div className="grid gap-2">
+                                        <Label htmlFor="state">State</Label>
+                                        <FormSelect
+                                            name="state"
+                                            placeholder="Select your state"
+                                            options={states.map((value) => ({
+                                                value,
+                                                label: value,
+                                            }))}
+                                        />
+                                        <InputError message={errors.state} />
+                                    </div>
+                                ) : (
+                                    <div className="grid gap-2">
+                                        <Label htmlFor="country">Country</Label>
+                                        <FormSelect
+                                            name="country"
+                                            onValueChange={setCountry}
+                                            placeholder="Select your country"
+                                            options={countries.map((value) => ({
+                                                value,
+                                                label: value,
+                                            }))}
+                                        />
+                                        <InputError message={errors.country} />
+                                        {country === 'Other' && (
+                                            <div className="grid gap-2 pt-1">
+                                                <Label htmlFor="other_country">
+                                                    Your country
+                                                </Label>
+                                                <Input
+                                                    id="other_country"
+                                                    name="other_country"
+                                                    className="max-sm:h-12"
+                                                    required
+                                                    maxLength={100}
+                                                    placeholder="Type your country name"
+                                                />
+                                                <InputError
+                                                    message={
+                                                        errors.other_country
+                                                    }
+                                                />
+                                            </div>
+                                        )}
+                                    </div>
+                                )}
 
                                 <div className="grid gap-2">
                                     <Label htmlFor="special_id">
-                                        Special ID
+                                        {studentType === 'international'
+                                            ? 'ID document'
+                                            : 'Special ID'}
                                     </Label>
-                                    <select
-                                        id="special_id"
+                                    <FormSelect
+                                        key={studentType}
                                         name="special_id"
-                                        required
-                                        tabIndex={5}
-                                        defaultValue=""
-                                        className={selectClassName}
-                                    >
-                                        <option value="" disabled>
-                                            Select special ID type
-                                        </option>
-                                        {specialIds.map((option) => (
-                                            <option
-                                                key={option.value}
-                                                value={option.value}
-                                            >
-                                                {option.label}
-                                            </option>
-                                        ))}
-                                    </select>
+                                        placeholder="Select ID document"
+                                        options={
+                                            studentType === 'international'
+                                                ? internationalSpecialIds
+                                                : specialIds
+                                        }
+                                    />
                                     <InputError message={errors.special_id} />
                                 </div>
 
@@ -266,26 +383,11 @@ export default function Register({
                                     <Label htmlFor="registration_purpose">
                                         Purpose of registration
                                     </Label>
-                                    <select
-                                        id="registration_purpose"
+                                    <FormSelect
                                         name="registration_purpose"
-                                        required
-                                        tabIndex={6}
-                                        defaultValue=""
-                                        className={selectClassName}
-                                    >
-                                        <option value="" disabled>
-                                            What are you joining for?
-                                        </option>
-                                        {purposes.map((option) => (
-                                            <option
-                                                key={option.value}
-                                                value={option.value}
-                                            >
-                                                {option.label}
-                                            </option>
-                                        ))}
-                                    </select>
+                                        placeholder="What are you joining for?"
+                                        options={purposes}
+                                    />
                                     <InputError
                                         message={errors.registration_purpose}
                                     />

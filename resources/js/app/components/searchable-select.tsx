@@ -27,6 +27,8 @@ export default function SearchableSelect({
     title,
     searchPlaceholder = 'Search',
     emptyLabel = 'Nothing matches your search.',
+    placeholder,
+    searchable = true,
     className,
 }: {
     value: string;
@@ -35,6 +37,10 @@ export default function SearchableSelect({
     title: string;
     searchPlaceholder?: string;
     emptyLabel?: string;
+    /** Shown, muted, until something is chosen (defaults to the title). */
+    placeholder?: string;
+    /** Hide the search box for short lists. */
+    searchable?: boolean;
     className?: string;
 }) {
     const [open, setOpen] = useState(false);
@@ -83,8 +89,14 @@ export default function SearchableSelect({
                     )}
                 >
                     <span className="min-w-0 truncate">
-                        <span className="font-medium">
-                            {selected?.label ?? title}
+                        <span
+                            className={cn(
+                                selected || !placeholder
+                                    ? 'font-medium'
+                                    : 'text-muted-foreground',
+                            )}
+                        >
+                            {selected?.label ?? placeholder ?? title}
                         </span>
                         {selected?.hint && (
                             <span className="text-muted-foreground">
@@ -104,23 +116,25 @@ export default function SearchableSelect({
                     </DialogDescription>
                 </DialogHeader>
 
-                <div className="relative">
-                    <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-                    <input
-                        type="search"
-                        value={query}
-                        onChange={(event) => setQuery(event.target.value)}
-                        onKeyDown={(event) => {
-                            if (event.key === 'Enter' && matches[0]) {
-                                event.preventDefault();
-                                choose(matches[0].value);
-                            }
-                        }}
-                        placeholder={searchPlaceholder}
-                        autoFocus
-                        className="h-11 w-full rounded-xl border border-border bg-background pr-3 pl-9 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-sm"
-                    />
-                </div>
+                {searchable && (
+                    <div className="relative">
+                        <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+                        <input
+                            type="search"
+                            value={query}
+                            onChange={(event) => setQuery(event.target.value)}
+                            onKeyDown={(event) => {
+                                if (event.key === 'Enter' && matches[0]) {
+                                    event.preventDefault();
+                                    choose(matches[0].value);
+                                }
+                            }}
+                            placeholder={searchPlaceholder}
+                            autoFocus
+                            className="h-11 w-full rounded-xl border border-border bg-background pr-3 pl-9 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-sm"
+                        />
+                    </div>
+                )}
 
                 <ul
                     className="-mx-1 max-h-[50vh] overflow-y-auto px-1"

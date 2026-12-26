@@ -7,6 +7,7 @@ use App\Models\AssignmentSubmission;
 use App\Models\Batch;
 use App\Models\BatchEnrollment;
 use App\Models\User;
+use App\Support\AssignmentPresenter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
@@ -122,5 +123,21 @@ class StudentWorkTest extends TestCase
                 ->has('roster')
                 ->has('summary')
             );
+    }
+
+    public function test_roster_entries_carry_avatar_and_timed_out_flag(): void
+    {
+        $batch = Batch::factory()->create();
+        $student = User::factory()->student()->paid()->create();
+        BatchEnrollment::factory()->create(['batch_id' => $batch->id, 'student_id' => $student->id]);
+        $assignment = Assignment::factory()->published()->create(['batch_id' => $batch->id]);
+        $assignment->targets()->create(['scope' => 'batch', 'student_id' => null]);
+        AssignmentSubmission::factory()->create(['assignment_id' => $assignment->id, 'student_id' => $student->id, 'timed_out' => true]);
+
+        $entry = AssignmentPresenter::studentWorkRoster($assignment)[0];
+
+        $this->assertNotEmpty($entry['student']['avatar_animal']);
+        $this->assertArrayHasKey('avatar_url', $entry['student']);
+        $this->assertTrue($entry['timed_out']);
     }
 }

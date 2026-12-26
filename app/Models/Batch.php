@@ -58,9 +58,17 @@ class Batch extends Model
         return $this->hasMany(BatchEnrollment::class);
     }
 
+    /**
+     * @return HasMany<LessonPlanEntry, $this>
+     */
     public function lessonPlanEntries(): HasMany
     {
         return $this->hasMany(LessonPlanEntry::class);
+    }
+
+    public function testScoreSheets(): HasMany
+    {
+        return $this->hasMany(TestScoreSheet::class);
     }
 
     public function assignments(): HasMany

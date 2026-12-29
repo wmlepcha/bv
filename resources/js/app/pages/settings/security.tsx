@@ -7,7 +7,7 @@ import type { Props as ManagePasskeysProps } from '@app/components/manage-passke
 import ManagePasskeys from '@app/components/manage-passkeys';
 import type { Props as ManageTwoFactorProps } from '@app/components/manage-two-factor';
 import ManageTwoFactor from '@app/components/manage-two-factor';
-import { ActionBar, FormGroup, PasswordRow } from '@app/components/native/form';
+import { FormGroup, PasswordRow } from '@app/components/native/form';
 import { PrivateSeoHead } from '@shared/components/seo-head';
 
 type Props = {
@@ -25,7 +25,7 @@ export default function Security(props: Props) {
 
             <h1 className="sr-only">Security settings</h1>
 
-            <div className="space-y-6">
+            <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
                 <Form
                     {...SecurityController.update.form()}
                     options={{
@@ -81,30 +81,40 @@ export default function Security(props: Props) {
                                 />
                             </FormGroup>
 
-                            <ActionBar>
-                                <Button
-                                    disabled={processing}
-                                    className="h-12 w-full rounded-full text-base"
-                                    data-test="update-password-button"
-                                >
-                                    Save password
-                                </Button>
-                            </ActionBar>
+                            <Button
+                                disabled={processing}
+                                className="h-11 w-full rounded-full text-base"
+                                data-test="update-password-button"
+                            >
+                                Save password
+                            </Button>
                         </>
                     )}
                 </Form>
+
+                <div className="flex min-w-0 flex-col gap-6">
+                    {props.canManageTwoFactor && (
+                        <div className="rounded-3xl border border-border bg-card p-4">
+                            <ManageTwoFactor
+                                canManageTwoFactor={props.canManageTwoFactor}
+                                requiresConfirmation={
+                                    props.requiresConfirmation
+                                }
+                                twoFactorEnabled={props.twoFactorEnabled}
+                            />
+                        </div>
+                    )}
+
+                    {props.canManagePasskeys && (
+                        <div className="rounded-3xl border border-border bg-card p-4">
+                            <ManagePasskeys
+                                canManagePasskeys={props.canManagePasskeys}
+                                passkeys={props.passkeys}
+                            />
+                        </div>
+                    )}
+                </div>
             </div>
-
-            <ManageTwoFactor
-                canManageTwoFactor={props.canManageTwoFactor}
-                requiresConfirmation={props.requiresConfirmation}
-                twoFactorEnabled={props.twoFactorEnabled}
-            />
-
-            <ManagePasskeys
-                canManagePasskeys={props.canManagePasskeys}
-                passkeys={props.passkeys}
-            />
         </>
     );
 }

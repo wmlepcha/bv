@@ -1,5 +1,5 @@
 import { Link, router } from '@inertiajs/react';
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight, Search } from 'lucide-react';
 import { useState } from 'react';
 import { Input } from '@/components/ui/input';
 import {
@@ -34,39 +34,79 @@ type Props = {
         links: { url: string | null; label: string; active: boolean }[];
     };
     filters: { q: string; purpose: string; status: string; requested: boolean };
+    counts: Record<
+        'all' | 'requested' | 'seekers' | 'training' | 'open' | 'placed',
+        number
+    >;
     purposes: Record<string, string>;
     statuses: Record<string, string>;
 };
 
-const ALL = '__all__';
+const TABS = [
+    { key: 'all', label: 'All', purpose: '', status: '', requested: false },
+    {
+        key: 'requested',
+        label: 'Want placement',
+        purpose: '',
+        status: '',
+        requested: true,
+    },
+    {
+        key: 'seekers',
+        label: 'Job seekers',
+        purpose: 'training_and_placement',
+        status: '',
+        requested: false,
+    },
+    {
+        key: 'training',
+        label: 'Training only',
+        purpose: 'training',
+        status: '',
+        requested: false,
+    },
+    {
+        key: 'open',
+        label: 'Not placed',
+        purpose: 'training_and_placement',
+        status: 'open',
+        requested: false,
+    },
+    {
+        key: 'placed',
+        label: 'Placed',
+        purpose: '',
+        status: 'hired',
+        requested: false,
+    },
+] as const;
 
-function PickSelect({
+/** A setting shown as a coloured pill; opening it and picking takes two taps, so nothing changes by accident. */
+function PillSelect({
     value,
     onChange,
     options,
-    allLabel,
     title,
     className,
 }: {
     value: string;
     onChange: (value: string) => void;
     options: Record<string, string>;
-    allLabel?: string;
     title: string;
-    className?: string;
+    className: string;
 }) {
     return (
-        <Select
-            value={value === '' ? ALL : value}
-            onValueChange={(next) => onChange(next === ALL ? '' : next)}
-        >
+        <Select value={value} onValueChange={onChange}>
             <SelectTrigger
-                className={cn('h-10 w-full rounded-xl text-sm', className)}
+                aria-label={title}
+                className={cn(
+                    'h-9 w-full gap-1 rounded-full border-transparent px-3 text-[13px] font-semibold shadow-none max-md:h-8! max-md:w-auto max-md:px-2.5 max-md:text-xs',
+                    className,
+                )}
             >
                 <SelectValue placeholder={title} />
             </SelectTrigger>
             <SelectContent>
-                {allLabel && <SelectItem value={ALL}>{allLabel}</SelectItem>}
                 {Object.entries(options).map(([val, label]) => (
                     <SelectItem key={val} value={val}>
                         {label}
@@ -80,6 +120,7 @@ function PickSelect({
 export default function CandidatesIndex({
     profiles,
     filters,
+    counts,
     purposes,
     statuses,
 }: Props) {
@@ -98,123 +139,131 @@ export default function CandidatesIndex({
     return (
         <>
             <PrivateSeoHead title="Candidates" />
-            <div className="flex flex-col gap-5 p-2 sm:px-4">
-                <div>
-                    <h1 className="text-2xl font-semibold tracking-tight">
-                        Candidates
-                    </h1>
-                    <p className="mt-2 text-sm text-muted-foreground">
-                        Switch what a student registered for and mark who is
-                        placed. Recruiters only see Training + Placement
-                        students.
-                    </p>
-                </div>
+            <div className="flex w-full max-w-5xl flex-col gap-4 p-2 sm:px-4">
+                <h1 className="text-2xl font-bold tracking-tight max-md:sr-only">
+                    Candidates
+                </h1>
 
-                <div className="sticky top-[var(--app-top-h,0px)] z-20 -mx-2 grid grid-cols-2 gap-2 border-b border-border/60 bg-background/95 px-2 py-2.5 backdrop-blur sm:-mx-4 sm:flex sm:flex-wrap sm:items-center sm:px-4">
+                <div className="sticky top-[var(--app-top-h,0px)] z-20 -mx-2 flex flex-col gap-2 bg-background px-2 py-2 sm:-mx-4 sm:px-4">
                     <form
-                        className="col-span-2 min-w-48 sm:flex-1"
+                        className="relative"
                         onSubmit={(e) => {
                             e.preventDefault();
                             filter({ q });
                         }}
                     >
+                        <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
                         <Input
+                            type="search"
+                            aria-label="Search name or candidate ID"
                             value={q}
                             onChange={(e) => setQ(e.target.value)}
                             placeholder="Search name or candidate ID"
+                            className="h-11 rounded-full bg-card pl-10"
                         />
                     </form>
-                    <PickSelect
-                        title="Purpose"
-                        allLabel="All purposes"
-                        options={purposes}
-                        value={filters.purpose}
-                        onChange={(purpose) => filter({ purpose })}
-                        className="sm:w-48"
-                    />
-                    <PickSelect
-                        title="Status"
-                        allLabel="Any status"
-                        options={statuses}
-                        value={filters.status}
-                        onChange={(status) => filter({ status })}
-                        className="sm:w-44"
-                    />
-                    <button
-                        type="button"
-                        aria-pressed={filters.requested}
-                        onClick={() =>
-                            filter({ requested: !filters.requested })
-                        }
-                        className={cn(
-                            'col-span-2 flex h-10 items-center justify-center gap-2 rounded-xl border text-sm font-medium transition-colors',
-                            filters.requested
-                                ? 'border-brand-warm bg-brand-warm/10 text-brand-warm'
-                                : 'border-input text-muted-foreground',
-                        )}
-                    >
-                        <span
-                            className={cn(
-                                'size-2 rounded-full',
-                                filters.requested
-                                    ? 'bg-brand-warm'
-                                    : 'bg-muted-foreground/40',
-                            )}
-                        />
-                        Requested placement only
-                    </button>
                 </div>
 
-                <div className="flex flex-col gap-3 md:hidden">
-                    {profiles.data.map((profile) => (
-                        <div
-                            key={profile.id}
-                            className={cn(
-                                'overflow-hidden rounded-3xl border bg-card shadow-sm',
-                                profile.placement_requested
-                                    ? 'border-brand-warm/60'
-                                    : 'border-border',
-                            )}
-                        >
-                            <Link
-                                href={studentShow(profile.id)}
-                                className="flex items-center gap-3 p-4 active:bg-muted/50"
+                <div
+                    role="group"
+                    aria-label="Show"
+                    className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap"
+                >
+                    {TABS.map((tab) => {
+                        const active =
+                            filters.purpose === tab.purpose &&
+                            filters.status === tab.status &&
+                            filters.requested === tab.requested;
+
+                        return (
+                            <button
+                                key={tab.key}
+                                type="button"
+                                aria-pressed={active}
+                                onClick={() =>
+                                    filter({
+                                        purpose: tab.purpose,
+                                        status: tab.status,
+                                        requested: tab.requested,
+                                    })
+                                }
+                                className={cn(
+                                    'flex min-h-9 items-center gap-1.5 rounded-full px-4 text-sm font-semibold transition-transform active:scale-95 max-sm:flex-col-reverse max-sm:justify-center max-sm:gap-0 max-sm:rounded-2xl max-sm:px-1 max-sm:py-2 max-sm:text-xs',
+                                    active
+                                        ? 'bg-foreground text-background'
+                                        : 'border border-border bg-card',
+                                )}
                             >
-                                <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-brand-warm/15 text-sm font-semibold text-brand-warm">
-                                    {profile.name
-                                        .split(' ')
-                                        .slice(0, 2)
-                                        .map((word) => word[0]?.toUpperCase())
-                                        .join('')}
+                                {tab.label}
+                                <span
+                                    className={cn(
+                                        'tabular-nums max-sm:text-xl max-sm:leading-6 max-sm:font-bold',
+                                        !active && 'text-muted-foreground',
+                                    )}
+                                >
+                                    {counts[tab.key]}
                                 </span>
-                                <span className="min-w-0 flex-1">
-                                    <span className="block truncate text-base font-semibold capitalize">
-                                        {profile.name}
+                            </button>
+                        );
+                    })}
+                </div>
+
+                {profiles.data.length === 0 ? (
+                    <p className="rounded-3xl border border-dashed border-border p-10 text-center text-sm text-muted-foreground">
+                        No candidates match. Try another tab or name.
+                    </p>
+                ) : (
+                    <ul className="divide-y divide-border overflow-hidden rounded-3xl border border-border bg-card">
+                        {profiles.data.map((profile) => (
+                            <li
+                                key={profile.id}
+                                className={cn(
+                                    'flex flex-col gap-2 p-3 transition-colors max-md:gap-0 md:flex-row md:items-center md:gap-4 md:px-4 md:hover:bg-muted/40',
+                                    profile.placement_requested &&
+                                        'bg-brand-warm/5',
+                                )}
+                            >
+                                <Link
+                                    href={studentShow(profile.id)}
+                                    className="group flex min-w-0 flex-1 items-center gap-3 active:opacity-60"
+                                >
+                                    <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-brand-cool-dark text-sm font-bold text-white max-md:size-11">
+                                        {profile.name
+                                            .split(' ')
+                                            .slice(0, 2)
+                                            .map((word) =>
+                                                word[0]?.toUpperCase(),
+                                            )
+                                            .join('')}
                                     </span>
-                                    <span className="block truncate text-xs text-muted-foreground">
-                                        {profile.student_number ??
-                                            profile.email}
-                                    </span>
-                                    <span className="mt-1 flex flex-wrap gap-1.5">
-                                        <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">
-                                            {profile.batch ?? 'No batch'}
+                                    <span className="min-w-0 flex-1">
+                                        <span className="block truncate text-base font-bold capitalize group-hover:underline">
+                                            {profile.name}
+                                        </span>
+                                        <span className="block truncate text-xs text-muted-foreground">
+                                            {[
+                                                profile.student_number,
+                                                profile.batch,
+                                            ]
+                                                .filter(Boolean)
+                                                .join(' · ') || profile.email}
+                                            {profile.student_number && (
+                                                <span className="max-md:hidden">
+                                                    {` · ${profile.email}`}
+                                                </span>
+                                            )}
                                         </span>
                                         {profile.placement_requested && (
-                                            <span className="rounded-full bg-brand-warm/15 px-2 py-0.5 text-[11px] font-medium text-brand-warm">
-                                                Placement requested
+                                            <span className="text-xs font-semibold text-brand-warm-dark">
+                                                Asked for placement
                                             </span>
                                         )}
                                     </span>
-                                </span>
-                                <ChevronRight className="size-5 shrink-0 text-muted-foreground" />
-                            </Link>
-                            <div className="grid grid-cols-[1.25fr_1fr] gap-2 border-t border-border/70 bg-muted/30 p-3">
-                                <div className="flex min-w-0 flex-col gap-1">
-                                    <span className="px-1 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
-                                        Registered for
-                                    </span>
-                                    <PickSelect
-                                        title="Registered for"
+                                    <ChevronRight className="size-5 shrink-0 text-muted-foreground md:hidden" />
+                                </Link>
+                                <div className="flex flex-wrap gap-1.5 max-[360px]:mt-1! max-[360px]:pl-0! max-md:-mt-0.5 max-md:pl-14 md:grid md:grid-cols-[13rem_9.5rem] md:gap-2">
+                                    <PillSelect
+                                        title={`Registered for, ${profile.name}`}
                                         options={purposes}
                                         value={profile.registration_purpose}
                                         onChange={(registration_purpose) =>
@@ -222,15 +271,15 @@ export default function CandidatesIndex({
                                                 registration_purpose,
                                             })
                                         }
-                                        className="h-9 bg-background px-2.5 text-[13px]"
+                                        className={
+                                            profile.registration_purpose ===
+                                            'training'
+                                                ? 'bg-muted'
+                                                : 'bg-brand-cool/15 text-brand-cool-dark dark:text-brand-cool-light'
+                                        }
                                     />
-                                </div>
-                                <div className="flex min-w-0 flex-col gap-1">
-                                    <span className="px-1 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
-                                        Status
-                                    </span>
-                                    <PickSelect
-                                        title="Status"
+                                    <PillSelect
+                                        title={`Status, ${profile.name}`}
                                         options={statuses}
                                         value={profile.placement_status}
                                         onChange={(placement_status) =>
@@ -238,88 +287,17 @@ export default function CandidatesIndex({
                                                 placement_status,
                                             })
                                         }
-                                        className="h-9 bg-background px-2.5 text-[13px]"
+                                        className={
+                                            profile.placement_status === 'hired'
+                                                ? 'bg-emerald-600/15 text-emerald-800 dark:text-emerald-300'
+                                                : 'bg-amber-500/15 text-amber-900 dark:text-amber-200'
+                                        }
                                     />
                                 </div>
-                            </div>
-                        </div>
-                    ))}
-                </div>
-
-                <div className="hidden overflow-x-auto rounded-2xl border border-border bg-card/70 md:block">
-                    <table className="w-full min-w-[720px] text-left text-sm">
-                        <thead className="border-b border-border text-xs text-muted-foreground">
-                            <tr>
-                                <th className="p-3 font-medium">Candidate</th>
-                                <th className="p-3 font-medium">Batch</th>
-                                <th className="p-3 font-medium">
-                                    Registered for
-                                </th>
-                                <th className="p-3 font-medium">Status</th>
-                            </tr>
-                        </thead>
-                        <tbody className="divide-y divide-border/70">
-                            {profiles.data.map((profile) => (
-                                <tr key={profile.id}>
-                                    <td className="p-3">
-                                        <Link
-                                            href={studentShow(profile.id)}
-                                            className="font-medium hover:underline"
-                                        >
-                                            {profile.name}
-                                        </Link>
-                                        <p className="text-xs text-muted-foreground">
-                                            {[
-                                                profile.student_number,
-                                                profile.email,
-                                            ]
-                                                .filter(Boolean)
-                                                .join(' · ')}
-                                        </p>
-                                    </td>
-                                    <td className="p-3 text-muted-foreground">
-                                        {profile.batch ?? '—'}
-                                    </td>
-                                    <td className="p-3">
-                                        <PickSelect
-                                            title="Registered for"
-                                            options={purposes}
-                                            value={profile.registration_purpose}
-                                            onChange={(registration_purpose) =>
-                                                save(profile.id, {
-                                                    registration_purpose,
-                                                })
-                                            }
-                                            className={cn(
-                                                'w-44',
-                                                profile.placement_requested &&
-                                                    'border-brand-warm',
-                                            )}
-                                        />
-                                        {profile.placement_requested && (
-                                            <p className="mt-1 text-xs text-brand-warm">
-                                                Placement requested
-                                            </p>
-                                        )}
-                                    </td>
-                                    <td className="p-3">
-                                        <PickSelect
-                                            title="Status"
-                                            options={statuses}
-                                            value={profile.placement_status}
-                                            onChange={(placement_status) =>
-                                                save(profile.id, {
-                                                    placement_status,
-                                                })
-                                            }
-                                            className="w-44"
-                                        />
-                                    </td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
-                </div>
+                            </li>
+                        ))}
+                    </ul>
+                )}
 
                 {profiles.links.length > 3 && (
                     <nav className="flex flex-wrap gap-1">

@@ -2,8 +2,8 @@ import { Check, Monitor, Moon, Sun } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { Appearance as AppearanceMode } from '@/hooks/use-appearance';
 import { useAppearance } from '@/hooks/use-appearance';
+import { cn } from '@/lib/utils';
 import { edit as editAppearance } from '@/routes/appearance';
-import { FormGroup } from '@app/components/native/form';
 import { haptic } from '@app/lib/native';
 import { PrivateSeoHead } from '@shared/components/seo-head';
 
@@ -22,9 +22,10 @@ export default function Appearance() {
 
             <h1 className="sr-only">Appearance settings</h1>
 
-            <FormGroup
-                title="Theme"
-                footer="System follows your device's light or dark setting."
+            <div
+                role="radiogroup"
+                aria-label="Theme"
+                className="grid max-w-xl grid-cols-3 gap-3"
             >
                 {OPTIONS.map(({ value, label, icon: Icon }) => (
                     <button
@@ -36,16 +37,24 @@ export default function Appearance() {
                             haptic();
                             updateAppearance(value);
                         }}
-                        className="flex min-h-12 w-full items-center gap-3 px-4 text-left text-base active:bg-muted md:text-sm"
+                        className={cn(
+                            'relative flex flex-col items-center gap-2 rounded-3xl border-2 bg-card p-5 text-sm font-semibold active:scale-95',
+                            appearance === value
+                                ? 'border-primary'
+                                : 'border-border',
+                        )}
                     >
-                        <Icon className="size-5 text-muted-foreground" />
-                        <span className="flex-1">{label}</span>
+                        <Icon className="size-7" />
+                        {label}
                         {appearance === value && (
-                            <Check className="size-5 text-primary" />
+                            <Check className="absolute top-3 right-3 size-4 text-primary" />
                         )}
                     </button>
                 ))}
-            </FormGroup>
+            </div>
+            <p className="text-xs text-muted-foreground">
+                System follows your device&apos;s light or dark setting.
+            </p>
         </>
     );
 }

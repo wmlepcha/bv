@@ -1,22 +1,6 @@
-import {
-    Cake,
-    Car,
-    ChevronRight,
-    Clock,
-    Flag,
-    GraduationCap,
-    Heart,
-    House,
-    IdCard,
-    Mail,
-    MapPin,
-    MessageCircle,
-    Phone,
-    Sparkles,
-    User,
-    Users,
-} from 'lucide-react';
+import { Check, Copy, Mail, MapPin, MessageCircle, Phone } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
+import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 import type { CvProfile } from '@app/types/cv';
@@ -57,96 +41,6 @@ function digits(value: string): string {
     return value.replace(/\D/g, '');
 }
 
-function Card({
-    title,
-    children,
-    className,
-}: {
-    title: string;
-    icon?: LucideIcon;
-    className?: string;
-    children: ReactNode;
-}) {
-    return (
-        <section className={cn('flex flex-col gap-2', className)}>
-            <h2 className="px-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-                {title}
-            </h2>
-            <div className="overflow-hidden rounded-3xl border border-border bg-card/60 shadow-sm">
-                {children}
-            </div>
-        </section>
-    );
-}
-
-function Field({
-    label,
-    icon: Icon,
-    href,
-    external,
-    children,
-}: {
-    label: string;
-    icon: LucideIcon;
-    wide?: boolean;
-    href?: string | null;
-    external?: boolean;
-    children?: ReactNode;
-}) {
-    const body = (
-        <>
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-brand-cool/15 text-brand-cool">
-                <Icon className="size-4" />
-            </span>
-            <span className="min-w-0 flex-1 text-left">
-                <span className="block text-xs text-muted-foreground">
-                    {label}
-                </span>
-                <span className="block text-sm break-words">
-                    {children || (
-                        <span className="text-muted-foreground/60 italic">
-                            Not provided
-                        </span>
-                    )}
-                </span>
-            </span>
-            {href && children ? (
-                <ChevronRight className="size-5 shrink-0 text-muted-foreground/60" />
-            ) : null}
-        </>
-    );
-    const rowClass =
-        'flex w-full items-center gap-3 border-b border-border/60 px-4 py-3 last:border-b-0';
-
-    return href && children ? (
-        <a
-            href={href}
-            target={external ? '_blank' : undefined}
-            rel="noreferrer"
-            className={cn(rowClass, 'transition-colors active:bg-muted')}
-        >
-            {body}
-        </a>
-    ) : (
-        <div className={rowClass}>{body}</div>
-    );
-}
-
-function Pills({ items }: { items: string[] }) {
-    return (
-        <div className="flex flex-wrap gap-2">
-            {items.map((item) => (
-                <span
-                    key={item}
-                    className="rounded-full bg-brand-cool/15 px-3 py-1 text-xs font-semibold text-brand-cool"
-                >
-                    {item}
-                </span>
-            ))}
-        </div>
-    );
-}
-
 function splitList(value: string | null): string[] {
     return (value ?? '')
         .split(/[|,;\n]+/)
@@ -154,131 +48,325 @@ function splitList(value: string | null): string[] {
         .filter(Boolean);
 }
 
+function CopyButton({ value }: { value: string }) {
+    const [copied, setCopied] = useState(false);
+
+    return (
+        <button
+            type="button"
+            onClick={() => {
+                void navigator.clipboard?.writeText(value).then(() => {
+                    setCopied(true);
+                    window.setTimeout(() => setCopied(false), 1500);
+                });
+            }}
+            className="flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-white/15 px-4 text-sm font-semibold transition-transform focus-visible:outline-2 focus-visible:outline-white active:scale-95"
+        >
+            {copied ? (
+                <Check className="size-4" />
+            ) : (
+                <Copy className="size-4" />
+            )}
+            <span aria-live="polite">{copied ? 'Copied' : 'Copy'}</span>
+        </button>
+    );
+}
+
+function Stub({
+    label,
+    value,
+    className,
+}: {
+    label: string;
+    value: ReactNode;
+    className?: string;
+}) {
+    return (
+        <div className={cn('min-w-0', className)}>
+            <dt className="text-xs text-white/75">{label}</dt>
+            <dd className="text-base leading-snug font-semibold break-words">
+                {value}
+            </dd>
+        </div>
+    );
+}
+
+function Reach({
+    value,
+    kind,
+    href,
+    action,
+    icon: Icon,
+    className,
+}: {
+    value: string;
+    kind: string;
+    href: string;
+    action: string;
+    icon: LucideIcon;
+    className: string;
+}) {
+    return (
+        <li>
+            <a
+                href={href}
+                target={href.startsWith('https') ? '_blank' : undefined}
+                rel="noreferrer"
+                className="group flex items-center gap-3 py-2.5"
+            >
+                <span
+                    className={cn(
+                        'flex size-11 shrink-0 items-center justify-center rounded-full text-white transition-transform group-active:scale-90',
+                        className,
+                    )}
+                >
+                    <Icon className="size-5" />
+                </span>
+                <span className="min-w-0 flex-1">
+                    <span className="block text-base font-semibold break-all">
+                        {value}
+                    </span>
+                    <span className="block text-xs text-muted-foreground">
+                        {action} · {kind}
+                    </span>
+                </span>
+            </a>
+        </li>
+    );
+}
+
+function Heading({ children }: { children: ReactNode }) {
+    return <h2 className="text-xl font-bold tracking-tight">{children}</h2>;
+}
+
 export default function CandidatePersonalDetails({ cv }: { cv: CvProfile }) {
     const age = ageFrom(cv.date_of_birth);
     const hobbies = splitList(cv.hobbies);
-    const mapsUrl = (address: string | null) =>
-        address
-            ? `https://maps.google.com/?q=${encodeURIComponent(address)}`
-            : null;
+
+    const born = cv.date_of_birth
+        ? [formatDate(cv.date_of_birth), age !== null ? `${age} yrs` : null]
+              .filter(Boolean)
+              .join(' · ')
+        : null;
+
+    const stubs = [
+        { label: 'Date of birth', value: born, wide: true },
+        { label: 'Place of birth', value: cv.place_of_birth, wide: true },
+        { label: 'Nationality', value: cv.nationality },
+        { label: 'Gender', value: cv.gender },
+        { label: 'Civil status', value: cv.civil_status },
+        { label: 'Driving licence', value: cv.drivers_license, wide: true },
+    ];
+
+    const sameAddress =
+        !!cv.current_address && cv.current_address === cv.permanent_address;
+    const addresses = (
+        sameAddress
+            ? [['Current and permanent address', cv.current_address]]
+            : [
+                  ['Lives at', cv.current_address],
+                  ['Permanent address', cv.permanent_address],
+              ]
+    ).filter((entry): entry is [string, string] => Boolean(entry[1]));
+
+    const missing = [
+        ['Passport / ID number', cv.passport_or_id_number],
+        ...stubs.map((stub) => [stub.label, stub.value]),
+        ['Email', cv.email],
+        ['Mobile', cv.mobile_whatsapp],
+        ['Current address', cv.current_address],
+        ['Permanent address', cv.permanent_address],
+        ['Current status', cv.current_status],
+    ]
+        .filter(([, value]) => !value)
+        .map(([label]) => label);
 
     return (
-        <div className="grid items-start gap-5 lg:grid-cols-2">
-            <Card title="Contact">
-                <Field
-                    label="Email"
-                    icon={Mail}
-                    href={cv.email ? `mailto:${cv.email}` : null}
-                >
-                    {cv.email}
-                </Field>
-                <Field
-                    label="Secondary email"
-                    icon={Mail}
-                    href={
-                        cv.secondary_email
-                            ? `mailto:${cv.secondary_email}`
-                            : null
-                    }
-                >
-                    {cv.secondary_email}
-                </Field>
-                <Field
-                    label="WhatsApp / mobile"
-                    icon={MessageCircle}
-                    href={
-                        cv.mobile_whatsapp
-                            ? `https://wa.me/${digits(cv.mobile_whatsapp)}`
-                            : null
-                    }
-                    external
-                >
-                    {cv.mobile_whatsapp}
-                </Field>
-                <Field
-                    label="Secondary mobile"
-                    icon={Phone}
-                    href={
-                        cv.secondary_mobile
-                            ? `tel:${cv.secondary_mobile}`
-                            : null
-                    }
-                >
-                    {cv.secondary_mobile}
-                </Field>
-                <Field
-                    label="Current address"
-                    icon={MapPin}
-                    href={mapsUrl(cv.current_address)}
-                    external
-                >
-                    {cv.current_address}
-                </Field>
-                <Field
-                    label="Permanent address"
-                    icon={House}
-                    href={mapsUrl(cv.permanent_address)}
-                    external
-                >
-                    {cv.permanent_address}
-                </Field>
-            </Card>
+        <div className="grid items-start gap-7 lg:grid-cols-2">
+            <section
+                aria-label="Identity"
+                className="rounded-3xl bg-brand-cool-dark text-white"
+            >
+                <div className="flex items-center justify-between gap-3 p-5 pb-4">
+                    <div className="min-w-0">
+                        <p className="text-xs text-white/75">
+                            Passport / ID number
+                        </p>
+                        <p className="text-2xl font-bold tracking-wide break-all tabular-nums">
+                            {cv.passport_or_id_number || 'Not provided'}
+                        </p>
+                    </div>
+                    {cv.passport_or_id_number && (
+                        <CopyButton value={cv.passport_or_id_number} />
+                    )}
+                </div>
 
-            <Card title="Personal">
-                <Field label="Date of birth" icon={Cake}>
-                    {cv.date_of_birth && (
-                        <>
-                            {formatDate(cv.date_of_birth)}
-                            {age !== null && (
-                                <span className="text-muted-foreground">
-                                    {' '}
-                                    · {age} yrs
+                {/* Tear line: the two notches take the page colour. */}
+                <div aria-hidden className="relative flex h-6 items-center">
+                    <span className="absolute -left-3 size-6 rounded-full bg-background" />
+                    <span className="mx-5 w-full border-t-2 border-dashed border-white/35" />
+                    <span className="absolute -right-3 size-6 rounded-full bg-background" />
+                </div>
+
+                <dl className="grid grid-cols-2 gap-x-4 gap-y-4 p-5 pt-3">
+                    {stubs
+                        .filter((stub) => stub.value)
+                        .map((stub) => (
+                            <Stub
+                                key={stub.label}
+                                label={stub.label}
+                                value={stub.value}
+                                className={stub.wide ? 'col-span-2' : undefined}
+                            />
+                        ))}
+                </dl>
+            </section>
+
+            <section className="flex flex-col gap-1">
+                <Heading>Get in touch</Heading>
+                <ul className="divide-y divide-border">
+                    {cv.mobile_whatsapp && (
+                        <Reach
+                            value={cv.mobile_whatsapp}
+                            kind="mobile"
+                            action="WhatsApp"
+                            href={`https://wa.me/${digits(cv.mobile_whatsapp)}`}
+                            icon={MessageCircle}
+                            className="bg-emerald-700"
+                        />
+                    )}
+                    {cv.secondary_mobile && (
+                        <Reach
+                            value={cv.secondary_mobile}
+                            kind="second mobile"
+                            action="Call"
+                            href={`tel:${cv.secondary_mobile.replace(/\s+/g, '')}`}
+                            icon={Phone}
+                            className="bg-slate-700"
+                        />
+                    )}
+                    {cv.email && (
+                        <Reach
+                            value={cv.email}
+                            kind="email"
+                            action="Write"
+                            href={`mailto:${cv.email}`}
+                            icon={Mail}
+                            className="bg-brand-cool-dark"
+                        />
+                    )}
+                    {cv.secondary_email && (
+                        <Reach
+                            value={cv.secondary_email}
+                            kind="second email"
+                            action="Write"
+                            href={`mailto:${cv.secondary_email}`}
+                            icon={Mail}
+                            className="bg-slate-700"
+                        />
+                    )}
+                </ul>
+            </section>
+
+            {addresses.length > 0 && (
+                <section className="flex flex-col gap-3">
+                    <Heading>Where</Heading>
+                    <ol>
+                        {addresses.map(([label, address], index) => (
+                            <li key={label} className="relative flex gap-3">
+                                {index < addresses.length - 1 && (
+                                    <span
+                                        aria-hidden
+                                        className="absolute top-8 bottom-0 left-[1.35rem] border-l-2 border-dotted border-border"
+                                    />
+                                )}
+                                <span className="flex size-11 shrink-0 justify-center pt-0.5 text-primary">
+                                    <MapPin className="size-6" />
                                 </span>
-                            )}
-                        </>
-                    )}
-                </Field>
-                <Field label="Place of birth" icon={MapPin}>
-                    {cv.place_of_birth}
-                </Field>
-                <Field label="Gender" icon={User}>
-                    {cv.gender}
-                </Field>
-                <Field label="Civil status" icon={Heart}>
-                    {cv.civil_status}
-                </Field>
-                <Field label="Nationality" icon={Flag}>
-                    {cv.nationality}
-                </Field>
-                <Field label="Passport / ID number" icon={IdCard}>
-                    {cv.passport_or_id_number}
-                </Field>
-                <Field label="Driver's license" icon={Car}>
-                    {cv.drivers_license}
-                </Field>
-            </Card>
+                                <a
+                                    href={`https://maps.google.com/?q=${encodeURIComponent(address)}`}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="min-w-0 flex-1 pb-4 active:opacity-60"
+                                >
+                                    <span className="block text-base leading-snug font-semibold break-words">
+                                        {address}
+                                    </span>
+                                    <span className="block text-xs text-muted-foreground">
+                                        {label} · Open in Maps
+                                    </span>
+                                </a>
+                            </li>
+                        ))}
+                    </ol>
+                </section>
+            )}
 
-            <Card title="Status & interests" className="lg:col-span-2">
-                <Field label="Current status" icon={Clock}>
-                    {cv.current_status && (
-                        <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-semibold">
-                            {cv.current_status}
-                        </span>
-                    )}
-                </Field>
-                <Field label="Pursuing" icon={GraduationCap}>
-                    {cv.pursuing_details}
-                </Field>
-                <Field label="Gap reasons" icon={Users}>
-                    {cv.gap_reasons}
-                </Field>
-                <Field label="Skills" icon={Sparkles}>
-                    {cv.skills.length > 0 && <Pills items={cv.skills} />}
-                </Field>
-                <Field label="Hobbies & interests" icon={Heart}>
-                    {hobbies.length > 0 && <Pills items={hobbies} />}
-                </Field>
-            </Card>
+            <section className="flex flex-col gap-3">
+                <Heading>Right now</Heading>
+                <p className="text-3xl leading-tight font-bold text-primary">
+                    {cv.current_status || 'Status not given'}
+                </p>
+                {cv.pursuing_details && (
+                    <p className="text-base">{cv.pursuing_details}</p>
+                )}
+                {cv.gap_reasons && (
+                    <p className="text-sm text-muted-foreground">
+                        Gap: {cv.gap_reasons}
+                    </p>
+                )}
+                {[...cv.skills, ...hobbies].length > 0 && (
+                    <div className="flex flex-col gap-3 pt-2">
+                        {(
+                            [
+                                [
+                                    'Skills',
+                                    cv.skills,
+                                    'bg-brand-cool-dark text-white',
+                                ],
+                                [
+                                    'Enjoys',
+                                    hobbies,
+                                    'border border-border bg-card',
+                                ],
+                            ] as const
+                        ).map(
+                            ([label, items, chip]) =>
+                                items.length > 0 && (
+                                    <ul
+                                        key={label}
+                                        aria-label={label}
+                                        className="flex flex-wrap items-center gap-2"
+                                    >
+                                        <li className="w-full text-sm font-semibold">
+                                            {label}
+                                        </li>
+                                        {items.map((item) => (
+                                            <li
+                                                key={item}
+                                                className={cn(
+                                                    'rounded-full px-3 py-1.5 text-sm font-medium',
+                                                    chip,
+                                                )}
+                                            >
+                                                {item}
+                                            </li>
+                                        ))}
+                                    </ul>
+                                ),
+                        )}
+                    </div>
+                )}
+            </section>
+
+            {missing.length > 0 && (
+                <p className="rounded-2xl border border-dashed border-border p-3 text-sm text-muted-foreground lg:col-span-2">
+                    <span className="font-semibold text-foreground">
+                        Still missing:
+                    </span>{' '}
+                    {missing.join(', ')}
+                </p>
+            )}
         </div>
     );
 }

@@ -110,54 +110,74 @@ export default function CandidateDocumentsViewer({ cv }: { cv: CvProfile }) {
                     {documents.length}{' '}
                     {documents.length === 1 ? 'file' : 'files'} and links
                 </p>
-                <ul className="overflow-hidden rounded-3xl border border-border bg-card/40">
-                    {documents.map((doc) => {
-                        const Icon = iconFor(doc);
-                        const content = (
-                            <>
-                                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-cool/15 text-brand-cool">
-                                    <Icon className="size-5" />
-                                </span>
-                                <span className="min-w-0 flex-1">
-                                    <span className="block truncate text-sm font-medium">
-                                        {doc.label}
-                                    </span>
-                                    <span className="block text-xs text-muted-foreground">
-                                        {typeLabel(doc)}
-                                    </span>
-                                </span>
-                                <ChevronRight className="size-5 shrink-0 text-muted-foreground/60" />
-                            </>
-                        );
-                        const rowClass =
-                            'flex w-full items-center gap-3 border-b border-border/60 px-4 py-3 text-left transition-colors last:border-b-0 active:bg-muted';
+                <div className="flex flex-col gap-5">
+                    {[...new Set(documents.map((doc) => doc.group))].map(
+                        (group) => (
+                            <section
+                                key={group}
+                                className="flex flex-col gap-2"
+                            >
+                                <h2 className="text-lg font-bold tracking-tight">
+                                    {group}
+                                </h2>
+                                <ul className="overflow-hidden rounded-3xl border border-border bg-card/40">
+                                    {documents
+                                        .filter((doc) => doc.group === group)
+                                        .map((doc) => {
+                                            const Icon = iconFor(doc);
+                                            const content = (
+                                                <>
+                                                    <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-cool/15 text-brand-cool">
+                                                        <Icon className="size-5" />
+                                                    </span>
+                                                    <span className="min-w-0 flex-1">
+                                                        <span className="block truncate text-sm font-medium">
+                                                            {doc.label}
+                                                        </span>
+                                                        <span className="block text-xs text-muted-foreground">
+                                                            {typeLabel(doc)}
+                                                        </span>
+                                                    </span>
+                                                    <ChevronRight className="size-5 shrink-0 text-muted-foreground/60" />
+                                                </>
+                                            );
+                                            const rowClass =
+                                                'flex w-full items-center gap-3 border-b border-border/60 px-4 py-3 text-left transition-colors last:border-b-0 active:bg-muted';
 
-                        return (
-                            <li key={`${doc.label}-${doc.href}`}>
-                                {doc.kind === 'link' ? (
-                                    <a
-                                        href={doc.href}
-                                        target="_blank"
-                                        rel="noreferrer"
-                                        className={rowClass}
-                                    >
-                                        {content}
-                                    </a>
-                                ) : (
-                                    <button
-                                        type="button"
-                                        onClick={() =>
-                                            setSelectedHref(doc.href)
-                                        }
-                                        className={rowClass}
-                                    >
-                                        {content}
-                                    </button>
-                                )}
-                            </li>
-                        );
-                    })}
-                </ul>
+                                            return (
+                                                <li
+                                                    key={`${doc.label}-${doc.href}`}
+                                                >
+                                                    {doc.kind === 'link' ? (
+                                                        <a
+                                                            href={doc.href}
+                                                            target="_blank"
+                                                            rel="noreferrer"
+                                                            className={rowClass}
+                                                        >
+                                                            {content}
+                                                        </a>
+                                                    ) : (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() =>
+                                                                setSelectedHref(
+                                                                    doc.href,
+                                                                )
+                                                            }
+                                                            className={rowClass}
+                                                        >
+                                                            {content}
+                                                        </button>
+                                                    )}
+                                                </li>
+                                            );
+                                        })}
+                                </ul>
+                            </section>
+                        ),
+                    )}
+                </div>
 
                 <Sheet
                     open={selected !== null}

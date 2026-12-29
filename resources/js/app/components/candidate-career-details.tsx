@@ -1,93 +1,145 @@
-import {
-    Award,
-    ChevronDown,
-    BadgeCheck,
-    BookOpen,
-    Briefcase,
-    GraduationCap,
-    Languages,
-    Mic,
-} from 'lucide-react';
-import type { LucideIcon } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import { useMediaQuery } from '@/hooks/use-media-query';
 import { cn } from '@/lib/utils';
 import type { CvProfile } from '@app/types/cv';
 
 type Row = [label: string, value: string | null | undefined];
 
-function range(start: string | null, end: string | null): string | null {
-    return [start, end].filter(Boolean).join(' – ') || null;
+function parse(value: string | null): Date | null {
+    const date = value ? new Date(`${value}T00:00:00`) : null;
+
+    return date && !Number.isNaN(date.getTime()) ? date : null;
 }
 
-function Card({
-    title,
-    subtitle,
-    meta,
-    rows = [],
-}: {
-    title: string;
-    subtitle?: string | null;
-    meta?: string | null;
-    rows?: Row[];
-}) {
-    const isDesktop = useMediaQuery('(min-width: 1024px)');
-    const [expanded, setExpanded] = useState<boolean | null>(null);
-    const filled = rows.filter(([, value]) => value);
-    const expandable = filled.length > 0;
-    const open = expandable && (expanded ?? isDesktop);
+/** Dates that don't parse are shown exactly as the candidate typed them. */
+function month(value: string | null): string | null {
+    return (
+        parse(value)?.toLocaleDateString('en-GB', {
+            month: 'short',
+            year: 'numeric',
+        }) ?? value
+    );
+}
 
-    const header = (
+function period(start: string | null, end: string | null): string | null {
+    if (start && !end) {
+        return `From ${month(start)}`;
+    }
+
+    return [month(start), month(end)].filter(Boolean).join(' – ') || null;
+}
+
+function length(start: string | null, end: string | null): string | null {
+    const from = parse(start);
+    const to = parse(end);
+
+    if (!from || !to || to < from) {
+        return null;
+    }
+
+    const months =
+        (to.getFullYear() - from.getFullYear()) * 12 +
+        to.getMonth() -
+        from.getMonth() +
+        1;
+
+    return (
+        [
+            months >= 12 ? `${Math.floor(months / 12)} yr` : null,
+            months % 12 ? `${months % 12} mo` : null,
+        ]
+            .filter(Boolean)
+            .join(' ') || null
+    );
+}
+
+function join(...parts: (string | null | undefined)[]): string {
+    return parts.filter(Boolean).join(', ');
+}
+
+function Details({ rows }: { rows: Row[] }) {
+    const [open, setOpen] = useState(false);
+    const filled = rows.filter(([, value]) => value);
+
+    if (filled.length === 0) {
+        return null;
+    }
+
+    return (
         <>
-            <div className="min-w-0 flex-1 text-left">
-                <p className="font-semibold">{title}</p>
-                {subtitle && (
-                    <p className="text-sm text-muted-foreground">{subtitle}</p>
-                )}
-                {meta && (
-                    <p className="mt-1.5 w-fit rounded-full bg-muted px-2.5 py-0.5 text-xs text-muted-foreground">
-                        {meta}
-                    </p>
-                )}
-            </div>
-            {expandable && (
+            <button
+                type="button"
+                aria-expanded={open}
+                onClick={() => setOpen(!open)}
+                className="-ml-1 flex min-h-11 items-center gap-1 px-1 text-sm font-semibold text-brand-cool"
+            >
+                {open ? 'Hide details' : 'Details'}
                 <ChevronDown
                     className={cn(
-                        'mt-1 size-5 shrink-0 text-muted-foreground transition-transform',
+                        'size-4 transition-transform',
                         open && 'rotate-180',
                     )}
                 />
-            )}
-        </>
-    );
-
-    return (
-        <li className="overflow-hidden rounded-3xl border border-border bg-card/60 shadow-sm">
-            {expandable ? (
-                <button
-                    type="button"
-                    aria-expanded={open}
-                    onClick={() => setExpanded(!open)}
-                    className="flex w-full items-start gap-3 p-4 transition-colors active:bg-muted/60"
-                >
-                    {header}
-                </button>
-            ) : (
-                <div className="flex items-start gap-3 p-4">{header}</div>
-            )}
+            </button>
             {open && (
-                <dl className="grid gap-x-6 gap-y-3 border-t border-border/60 p-4 text-sm sm:grid-cols-2">
+                <dl className="grid gap-x-6 gap-y-3 rounded-2xl bg-card p-3 text-sm sm:grid-cols-2">
                     {filled.map(([label, value]) => (
                         <div key={label}>
                             <dt className="text-xs text-muted-foreground">
                                 {label}
                             </dt>
-                            <dd>{value}</dd>
+                            <dd className="break-words">{value}</dd>
                         </div>
                     ))}
                 </dl>
             )}
+        </>
+    );
+}
+
+/** One stop on the timeline: a dot on the spine, then dates, title and place. */
+function Stop({
+    when,
+    span,
+    title,
+    place,
+    latest,
+    rows,
+}: {
+    when: string | null;
+    span?: string | null;
+    title: string;
+    place: string;
+    latest: boolean;
+    rows: Row[];
+}) {
+    return (
+        <li className="group relative pb-5 pl-7 last:pb-0">
+            <span
+                aria-hidden
+                className="absolute top-4 bottom-0 left-[0.4375rem] w-0.5 bg-border group-last:hidden"
+            />
+            <span
+                aria-hidden
+                className={cn(
+                    'absolute top-1 left-0 size-4 rounded-full border-[3px] border-brand-cool',
+                    latest ? 'bg-brand-cool' : 'bg-background',
+                )}
+            />
+            {(when || span) && (
+                <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground tabular-nums">
+                    {when}
+                    {span && (
+                        <span className="rounded-full bg-primary/10 px-2 text-xs font-semibold text-foreground">
+                            {span}
+                        </span>
+                    )}
+                </p>
+            )}
+            <h3 className="mt-1 text-lg leading-snug font-bold">{title}</h3>
+            {place && <p className="text-sm">{place}</p>}
+            <Details rows={rows} />
         </li>
     );
 }
@@ -96,13 +148,11 @@ function Section({
     id,
     title,
     count,
-    icon: Icon,
     children,
 }: {
     id: string;
     title: string;
     count: number;
-    icon: LucideIcon;
     children: ReactNode;
 }) {
     if (count === 0) {
@@ -112,24 +162,45 @@ function Section({
     return (
         <section
             id={id}
-            className="flex scroll-mt-[calc(var(--app-top-h,0px)+var(--student-header-h,0px)+4.5rem)] flex-col gap-3"
+            className="flex scroll-mt-[calc(var(--app-top-h,0px)+var(--student-header-h,0px)+4.5rem)] flex-col gap-4 lg:rounded-3xl lg:border lg:border-border lg:bg-card lg:p-6"
         >
-            <h2 className="flex items-center gap-2.5 text-sm font-semibold tracking-wide uppercase">
-                <span className="flex size-8 items-center justify-center rounded-xl bg-brand-cool/15 text-brand-cool">
-                    <Icon className="size-4" />
-                </span>
-                {title}
-                <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
-                    {count}
-                </span>
-            </h2>
-            <ul className="grid gap-3">{children}</ul>
+            <h2 className="text-xl font-bold tracking-tight">{title}</h2>
+            {children}
         </section>
+    );
+}
+
+/** A plain divided list for the shorter entries. */
+function List({
+    items,
+}: {
+    items: { title: string; detail: string; when?: string | null }[];
+}) {
+    return (
+        <ul className="divide-y divide-border">
+            {items.map((item, index) => (
+                <li key={index} className="py-3 first:pt-0 last:pb-0">
+                    <p className="font-semibold">{item.title}</p>
+                    {item.detail && <p className="text-sm">{item.detail}</p>}
+                    {item.when && (
+                        <p className="text-xs text-muted-foreground">
+                            {item.when}
+                        </p>
+                    )}
+                </li>
+            ))}
+        </ul>
     );
 }
 
 export default function CandidateCareerDetails({ cv }: { cv: CvProfile }) {
     const { vitae } = cv;
+    const newestFirst = <T extends { start_date: string | null }>(
+        items: T[],
+    ): T[] =>
+        [...items].sort((a, b) =>
+            (b.start_date ?? '').localeCompare(a.start_date ?? ''),
+        );
     const activities = [
         ...vitae.seminars.map((entry) => ({ ...entry, kind: 'Seminar' })),
         ...vitae.presentations.map((entry) => ({
@@ -143,60 +214,24 @@ export default function CandidateCareerDetails({ cv }: { cv: CvProfile }) {
     ];
 
     const jumps = [
-        {
-            id: 'work',
-            label: 'Work',
-            icon: Briefcase,
-            count: vitae.experiences.length,
-        },
+        { id: 'work', label: 'Work', count: vitae.experiences.length },
         {
             id: 'education',
             label: 'Education',
-            icon: GraduationCap,
             count: vitae.qualifications.length,
         },
-        {
-            id: 'licenses',
-            label: 'Licenses',
-            icon: BadgeCheck,
-            count: vitae.licenses.length,
-        },
+        { id: 'licenses', label: 'Licences', count: vitae.licenses.length },
         {
             id: 'certifications',
-            label: 'Certs',
-            icon: Award,
+            label: 'Certificates',
             count: vitae.certifications.length,
         },
-        {
-            id: 'trainings',
-            label: 'Training',
-            icon: BookOpen,
-            count: vitae.trainings.length,
-        },
-        {
-            id: 'activities',
-            label: 'Seminars',
-            icon: Mic,
-            count: activities.length,
-        },
-        {
-            id: 'languages',
-            label: 'Languages',
-            icon: Languages,
-            count: vitae.bilingual.length,
-        },
+        { id: 'trainings', label: 'Training', count: vitae.trainings.length },
+        { id: 'activities', label: 'Seminars', count: activities.length },
+        { id: 'languages', label: 'Languages', count: vitae.bilingual.length },
     ].filter((jump) => jump.count > 0);
-    const isEmpty =
-        vitae.qualifications.length +
-            vitae.experiences.length +
-            vitae.trainings.length +
-            activities.length +
-            vitae.certifications.length +
-            vitae.licenses.length +
-            vitae.bilingual.length ===
-        0;
 
-    if (isEmpty) {
+    if (jumps.length === 0) {
         return (
             <div className="rounded-3xl border border-dashed border-border px-6 py-10 text-center text-sm text-muted-foreground">
                 No education or work history submitted yet.
@@ -205,12 +240,12 @@ export default function CandidateCareerDetails({ cv }: { cv: CvProfile }) {
     }
 
     return (
-        <div className="flex flex-col gap-8">
+        <div className="flex w-full max-w-3xl flex-col gap-8 lg:grid lg:max-w-6xl lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:items-start lg:gap-5">
             <nav
                 aria-label="Career sections"
-                className="sticky top-[calc(var(--app-top-h,0px)+var(--student-header-h,0px))] z-10 -mx-2 -mt-3 flex scrollbar-none gap-2 overflow-x-auto bg-background/90 px-2 py-2.5 backdrop-blur-md lg:hidden"
+                className="sticky top-[calc(var(--app-top-h,0px)+var(--student-header-h,0px))] z-10 -mx-2 -mt-3 flex scrollbar-none gap-2 overflow-x-auto bg-background px-2 py-2 lg:hidden"
             >
-                {jumps.map(({ id, label, icon: Icon, count }) => (
+                {jumps.map(({ id, label, count }) => (
                     <button
                         key={id}
                         type="button"
@@ -220,171 +255,227 @@ export default function CandidateCareerDetails({ cv }: { cv: CvProfile }) {
                                 block: 'start',
                             })
                         }
-                        className="flex shrink-0 items-center gap-2 rounded-full border border-border bg-card px-4 py-2 text-sm font-medium shadow-sm transition-transform active:scale-95"
+                        className="min-h-9 shrink-0 rounded-full border border-border px-3 text-sm font-medium whitespace-nowrap active:scale-95"
                     >
-                        <Icon className="size-4 text-brand-cool" />
-                        {label}
-                        <span className="rounded-full bg-primary/10 px-1.5 text-xs font-bold text-primary">
-                            {count}
-                        </span>
+                        {label}{' '}
+                        <span className="text-muted-foreground">{count}</span>
                     </button>
                 ))}
             </nav>
 
-            <Section
-                id="work"
-                title="Work experience"
-                icon={Briefcase}
-                count={vitae.experiences.length}
-            >
-                {vitae.experiences.map((item, index) => (
-                    <Card
-                        key={index}
-                        title={item.designation ?? 'Position'}
-                        subtitle={[item.organization, item.city, item.state]
-                            .filter(Boolean)
-                            .join(', ')}
-                        meta={
-                            range(item.start_date, item.end_date) ??
-                            item.duration
-                        }
-                        rows={[
-                            ['Department', item.department],
-                            ['Cases handled', item.cases_handled],
-                            ['Critical cases', item.critical_cases],
-                            ['Bed capacity', item.bed_capacity],
-                            ['Medical equipment', item.medical_equipment],
-                            ['Departments offered', item.departments_offered],
-                            ['Accreditations', item.accreditations],
-                            [
-                                'Experience letter',
-                                item.has_experience_letter ? 'Available' : null,
-                            ],
-                        ]}
-                    />
-                ))}
-            </Section>
+            <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-5">
+                <Section
+                    id="work"
+                    title="Work"
+                    count={vitae.experiences.length}
+                >
+                    <ol>
+                        {newestFirst(vitae.experiences).map((item, index) => (
+                            <Stop
+                                key={index}
+                                latest={index === 0}
+                                when={
+                                    period(item.start_date, item.end_date) ??
+                                    item.duration
+                                }
+                                span={length(item.start_date, item.end_date)}
+                                title={item.designation ?? 'Position'}
+                                place={join(
+                                    item.organization,
+                                    item.city,
+                                    item.state,
+                                )}
+                                rows={[
+                                    ['Department', item.department],
+                                    ['Cases handled', item.cases_handled],
+                                    ['Critical cases', item.critical_cases],
+                                    ['Bed capacity', item.bed_capacity],
+                                    [
+                                        'Medical equipment',
+                                        item.medical_equipment,
+                                    ],
+                                    [
+                                        'Departments offered',
+                                        item.departments_offered,
+                                    ],
+                                    ['Accreditations', item.accreditations],
+                                    [
+                                        'Experience letter',
+                                        item.has_experience_letter
+                                            ? 'Available'
+                                            : null,
+                                    ],
+                                ]}
+                            />
+                        ))}
+                    </ol>
+                </Section>
 
-            <Section
-                id="education"
-                title="Education"
-                icon={GraduationCap}
-                count={vitae.qualifications.length}
-            >
-                {vitae.qualifications.map((item, index) => (
-                    <Card
-                        key={index}
-                        title={item.title ?? 'Qualification'}
-                        subtitle={[item.college, item.university]
-                            .filter(Boolean)
-                            .join(', ')}
-                        meta={range(item.start_date, item.end_date)}
-                        rows={[
-                            [
-                                'Location',
-                                [item.city, item.state, item.country]
-                                    .filter(Boolean)
-                                    .join(', '),
-                            ],
-                            ['Board', item.board],
-                            [
-                                'Language of instruction',
-                                item.language_of_instruction,
-                            ],
-                        ]}
-                    />
-                ))}
-            </Section>
+                <Section
+                    id="education"
+                    title="Education"
+                    count={vitae.qualifications.length}
+                >
+                    <ol>
+                        {newestFirst(vitae.qualifications).map(
+                            (item, index) => (
+                                <Stop
+                                    key={index}
+                                    latest={index === 0}
+                                    when={period(
+                                        item.start_date,
+                                        item.end_date,
+                                    )}
+                                    title={item.title ?? 'Qualification'}
+                                    place={join(item.college, item.university)}
+                                    rows={[
+                                        [
+                                            'Location',
+                                            join(
+                                                item.city,
+                                                item.state,
+                                                item.country,
+                                            ),
+                                        ],
+                                        ['Board', item.board],
+                                        [
+                                            'Language of instruction',
+                                            item.language_of_instruction,
+                                        ],
+                                    ]}
+                                />
+                            ),
+                        )}
+                    </ol>
+                </Section>
+            </div>
+            <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-5">
+                <Section
+                    id="licenses"
+                    title="Licences"
+                    count={vitae.licenses.length}
+                >
+                    <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
+                        {vitae.licenses.map((item, index) => {
+                            const until = parse(item.valid_till);
+                            const expired =
+                                until !== null &&
+                                until < new Date(new Date().toDateString());
 
-            <Section
-                id="licenses"
-                title="Licenses"
-                icon={BadgeCheck}
-                count={vitae.licenses.length}
-            >
-                {vitae.licenses.map((item, index) => (
-                    <Card
-                        key={index}
-                        title={item.title ?? 'License'}
-                        rows={[
-                            ['Registration number', item.registration_number],
-                            ['Issued', item.issued_date],
-                            ['Valid till', item.valid_till],
-                        ]}
-                    />
-                ))}
-            </Section>
+                            return (
+                                <li
+                                    key={index}
+                                    className="rounded-3xl bg-brand-cool-dark p-4 text-white"
+                                >
+                                    <p className="text-sm font-semibold">
+                                        {item.title ?? 'Licence'}
+                                    </p>
+                                    {item.registration_number && (
+                                        <p className="mt-1 text-xl font-bold break-all tabular-nums">
+                                            {item.registration_number}
+                                        </p>
+                                    )}
+                                    <p className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t-2 border-dashed border-white/35 pt-3 text-xs">
+                                        <span>
+                                            {[
+                                                item.issued_date &&
+                                                    `Issued ${month(item.issued_date)}`,
+                                                item.valid_till &&
+                                                    `Valid till ${month(item.valid_till)}`,
+                                            ]
+                                                .filter(Boolean)
+                                                .join(' · ') ||
+                                                'No dates given'}
+                                        </span>
+                                        {expired && (
+                                            <span className="rounded-full bg-white px-2 py-0.5 font-bold text-red-700">
+                                                Expired
+                                            </span>
+                                        )}
+                                    </p>
+                                </li>
+                            );
+                        })}
+                    </ul>
+                </Section>
 
-            <Section
-                id="certifications"
-                title="Certifications"
-                icon={Award}
-                count={vitae.certifications.length}
-            >
-                {vitae.certifications.map((item, index) => (
-                    <Card
-                        key={index}
-                        title={item.name ?? 'Certification'}
-                        subtitle={item.description}
+                <Section
+                    id="certifications"
+                    title="Certificates"
+                    count={vitae.certifications.length}
+                >
+                    <List
+                        items={vitae.certifications.map((item) => ({
+                            title: item.name ?? 'Certification',
+                            detail: item.description ?? '',
+                        }))}
                     />
-                ))}
-            </Section>
+                </Section>
 
-            <Section
-                id="trainings"
-                title="Trainings"
-                icon={BookOpen}
-                count={vitae.trainings.length}
-            >
-                {vitae.trainings.map((item, index) => (
-                    <Card
-                        key={index}
-                        title={item.topic ?? 'Training'}
-                        subtitle={item.organization_location}
-                        meta={item.date}
+                <Section
+                    id="trainings"
+                    title="Training"
+                    count={vitae.trainings.length}
+                >
+                    <List
+                        items={vitae.trainings.map((item) => ({
+                            title: item.topic ?? 'Training',
+                            detail: item.organization_location ?? '',
+                            when: month(item.date),
+                        }))}
                     />
-                ))}
-            </Section>
+                </Section>
 
-            <Section
-                id="activities"
-                title="Seminars, talks & publications"
-                icon={Mic}
-                count={activities.length}
-            >
-                {activities.map((item, index) => (
-                    <Card
-                        key={index}
-                        title={item.topic ?? item.kind}
-                        subtitle={[item.organization, item.location]
-                            .filter(Boolean)
-                            .join(', ')}
-                        meta={[item.kind, item.date]
-                            .filter(Boolean)
-                            .join(' · ')}
+                <Section
+                    id="activities"
+                    title="Seminars, talks and publications"
+                    count={activities.length}
+                >
+                    <List
+                        items={activities.map((item) => ({
+                            title: item.topic ?? item.kind,
+                            detail: join(item.organization, item.location),
+                            when: [item.kind, month(item.date)]
+                                .filter(Boolean)
+                                .join(' · '),
+                        }))}
                     />
-                ))}
-            </Section>
+                </Section>
 
-            <Section
-                id="languages"
-                title="Languages"
-                icon={Languages}
-                count={vitae.bilingual.length}
-            >
-                {vitae.bilingual.map((item, index) => (
-                    <Card
-                        key={index}
-                        title={item.language ?? 'Language'}
-                        rows={[
-                            ['Type', item.language_type],
-                            ['Proficiency', item.proficiency],
-                            ['Certification level', item.certification_level],
-                            ['Certificates', item.certificates],
-                        ]}
-                    />
-                ))}
-            </Section>
+                <Section
+                    id="languages"
+                    title="Languages"
+                    count={vitae.bilingual.length}
+                >
+                    <ul className="divide-y divide-border">
+                        {vitae.bilingual.map((item, index) => (
+                            <li
+                                key={index}
+                                className="py-3 first:pt-0 last:pb-0"
+                            >
+                                <p className="flex justify-between gap-3">
+                                    <span className="font-semibold">
+                                        {item.language ?? 'Language'}
+                                    </span>
+                                    <span className="text-right text-sm text-muted-foreground">
+                                        {item.proficiency}
+                                    </span>
+                                </p>
+                                <Details
+                                    rows={[
+                                        ['Type', item.language_type],
+                                        [
+                                            'Certification level',
+                                            item.certification_level,
+                                        ],
+                                        ['Certificates', item.certificates],
+                                    ]}
+                                />
+                            </li>
+                        ))}
+                    </ul>
+                </Section>
+            </div>
         </div>
     );
 }

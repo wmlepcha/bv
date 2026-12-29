@@ -57,21 +57,6 @@ function tone(value: number | null): string {
     return 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-400';
 }
 
-function Cell({ value }: { value: number | null }) {
-    return (
-        <td className="p-1">
-            <div
-                className={cn(
-                    'flex h-9 min-w-16 items-center justify-center rounded-lg text-xs font-semibold tabular-nums',
-                    tone(value),
-                )}
-            >
-                {value === null ? '—' : `${value}%`}
-            </div>
-        </td>
-    );
-}
-
 export default function RecruitmentManagerDashboard({
     counts,
     newInquiries,
@@ -79,35 +64,46 @@ export default function RecruitmentManagerDashboard({
 }: Props) {
     const cards: {
         label: string;
+        help: string;
         value: number;
         icon: LucideIcon;
         query: Record<string, string | number>;
-        accent?: boolean;
+        color: string;
     }[] = [
         {
-            label: 'Onboarded',
+            label: 'Registered',
+            help: 'Training and a job',
             value: counts.onboarded,
             icon: UsersRound,
             query: { purpose: 'training_and_placement' },
+            color: 'bg-sky-700',
         },
         {
             label: 'Placed',
+            help: 'Hired by an employer',
             value: counts.placed,
             icon: BriefcaseBusiness,
             query: { status: 'hired' },
+            color: 'bg-emerald-700',
         },
         {
-            label: 'Pending',
+            label: 'Not placed yet',
+            help: 'Still need a job',
             value: counts.pending,
             icon: Clock,
-            query: { status: 'open' },
+            query: {
+                purpose: 'training_and_placement',
+                status: 'open',
+            },
+            color: 'bg-violet-600',
         },
         {
-            label: 'Requests',
+            label: 'Want placement',
+            help: 'From training only',
             value: counts.requests,
             icon: BellRing,
             query: { requested: 1 },
-            accent: true,
+            color: 'bg-orange-700',
         },
     ];
 
@@ -115,73 +111,86 @@ export default function RecruitmentManagerDashboard({
         <>
             <PrivateSeoHead title="Recruitment Manager" />
             <div className="flex flex-col gap-6 p-2 sm:px-4">
-                <div>
-                    <h1 className="text-2xl font-semibold tracking-tight">
-                        Recruitment Manager
-                    </h1>
-                    <p className="mt-2 text-sm text-muted-foreground">
-                        Placement progress and how ready each student is.
-                    </p>
-                </div>
+                <h1 className="sr-only">Dashboard</h1>
 
-                <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+                <div className="grid grid-cols-2 gap-2 md:grid-cols-4 md:gap-3 lg:grid-cols-5">
                     {cards.map((card) => (
                         <Link
                             key={card.label}
                             href={candidatesIndex({ query: card.query })}
                             className={cn(
-                                'flex flex-col gap-3 rounded-3xl border p-4 shadow-sm transition-transform active:scale-[0.97]',
-                                card.accent
-                                    ? 'border-brand-warm/40 bg-brand-warm/10'
-                                    : 'border-border bg-card',
+                                'flex flex-col gap-2 rounded-2xl p-3 text-white transition-transform active:scale-[0.97] max-md:gap-1.5 md:p-4',
+                                card.color,
                             )}
                         >
-                            <span
-                                className={cn(
-                                    'flex size-9 items-center justify-center rounded-full',
-                                    card.accent
-                                        ? 'bg-brand-warm/20 text-brand-warm'
-                                        : 'bg-muted text-muted-foreground',
-                                )}
-                            >
-                                <card.icon className="size-4.5" />
-                            </span>
-                            <span>
-                                <span className="block text-3xl leading-none font-bold tabular-nums">
+                            <span className="flex items-center justify-between gap-2 max-md:flex-row-reverse">
+                                <span className="text-3xl leading-none font-bold tabular-nums">
                                     {card.value}
                                 </span>
-                                <span className="mt-1 block text-xs text-muted-foreground">
+                                <card.icon className="size-5 shrink-0 max-md:size-8 max-md:rounded-full max-md:bg-white/20 max-md:p-1.5" />
+                            </span>
+                            <span>
+                                <span className="block text-sm font-semibold">
                                     {card.label}
+                                </span>
+                                <span className="block text-xs text-white/90">
+                                    {card.help}
                                 </span>
                             </span>
                         </Link>
                     ))}
+                    <Link
+                        href={inquiriesIndex()}
+                        className="col-span-2 flex items-center gap-3 rounded-2xl bg-slate-800 p-3 text-white transition-transform active:scale-[0.98] md:col-span-4 md:p-4 lg:col-span-1 lg:flex-col lg:items-stretch lg:gap-2"
+                    >
+                        <span className="flex items-center justify-between gap-2">
+                            <span className="text-3xl leading-none font-bold tabular-nums">
+                                {newInquiries}
+                            </span>
+                            <Inbox className="size-5 shrink-0 max-lg:hidden" />
+                        </span>
+                        <span className="min-w-0 flex-1 lg:flex-none">
+                            <span className="block text-sm font-semibold">
+                                Website inquiries
+                            </span>
+                            <span className="block text-xs text-white/90">
+                                New in the last 7 days
+                            </span>
+                        </span>
+                        <ChevronRight className="size-5 shrink-0 lg:hidden" />
+                    </Link>
                 </div>
 
-                <Link
-                    href={inquiriesIndex()}
-                    className="flex items-center gap-3 rounded-3xl border border-border bg-card p-4 shadow-sm transition-transform active:scale-[0.98]"
-                >
-                    <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-brand-warm/15 text-brand-warm">
-                        <Inbox className="size-5" />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                        <span className="block text-base font-semibold">
-                            Website inquiries
-                        </span>
-                        <span className="block text-xs text-muted-foreground">
-                            {newInquiries > 0
-                                ? `${newInquiries} new in the last 7 days`
-                                : 'No new inquiries this week'}
-                        </span>
-                    </span>
-                    <ChevronRight className="size-5 shrink-0 text-muted-foreground" />
-                </Link>
-
                 <section className="flex flex-col gap-3">
-                    <h2 className="text-sm font-semibold tracking-wide text-muted-foreground uppercase">
-                        Student readiness · {heatmap.total}
-                    </h2>
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                        <h2 className="text-lg font-bold">
+                            Student readiness{' '}
+                            <span className="font-medium text-muted-foreground tabular-nums">
+                                {heatmap.total}
+                            </span>
+                        </h2>
+                        <p className="flex flex-wrap gap-x-3 text-xs text-muted-foreground">
+                            {[
+                                ['bg-red-500', 'Below 40%'],
+                                ['bg-amber-500', '40 to 69%'],
+                                ['bg-emerald-500', '70% and up'],
+                            ].map(([dot, label]) => (
+                                <span
+                                    key={label}
+                                    className="flex items-center gap-1.5"
+                                >
+                                    <span
+                                        aria-hidden
+                                        className={cn(
+                                            'size-2 rounded-full',
+                                            dot,
+                                        )}
+                                    />
+                                    {label}
+                                </span>
+                            ))}
+                        </p>
+                    </div>
 
                     {heatmap.rows.length === 0 ? (
                         <div className="rounded-xl border border-dashed border-border p-10 text-center text-sm text-muted-foreground">
@@ -189,15 +198,15 @@ export default function RecruitmentManagerDashboard({
                         </div>
                     ) : (
                         <>
-                            <div className="flex flex-col gap-3 md:hidden">
+                            <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,21rem),1fr))] gap-3 max-sm:gap-0 max-sm:divide-y max-sm:divide-border max-sm:overflow-hidden max-sm:rounded-3xl max-sm:border max-sm:border-border max-sm:bg-card">
                                 {heatmap.rows.map((row) => (
                                     <Link
                                         key={row.id}
                                         href={studentShow(row.id)}
-                                        className="overflow-hidden rounded-3xl border border-border bg-card shadow-sm transition-transform active:scale-[0.98]"
+                                        className="overflow-hidden rounded-3xl border border-border bg-card shadow-sm transition hover:border-brand-cool-dark/40 active:scale-[0.98] max-sm:rounded-none max-sm:border-x-0 max-sm:border-t-0 max-sm:shadow-none max-sm:last:border-b-0 max-sm:active:scale-100 max-sm:active:bg-muted/60"
                                     >
-                                        <span className="flex items-center gap-3 p-4">
-                                            <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-brand-warm/15 text-sm font-semibold text-brand-warm">
+                                        <span className="flex items-center gap-3 p-4 max-sm:p-3 max-sm:pb-2">
+                                            <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-brand-cool-dark text-sm font-semibold text-white max-sm:size-10">
                                                 {row.name
                                                     .split(' ')
                                                     .slice(0, 2)
@@ -207,10 +216,10 @@ export default function RecruitmentManagerDashboard({
                                                     .join('')}
                                             </span>
                                             <span className="min-w-0 flex-1">
-                                                <span className="block truncate text-base font-semibold capitalize">
+                                                <span className="block text-base leading-snug font-semibold break-words capitalize">
                                                     {row.name}
                                                 </span>
-                                                <span className="block truncate text-xs text-muted-foreground">
+                                                <span className="block text-xs break-words text-muted-foreground">
                                                     {[
                                                         row.student_number,
                                                         row.batch,
@@ -227,7 +236,7 @@ export default function RecruitmentManagerDashboard({
                                             )}
                                             <ChevronRight className="size-5 shrink-0 text-muted-foreground" />
                                         </span>
-                                        <span className="grid grid-cols-4 gap-2 border-t border-border/70 bg-muted/30 p-3">
+                                        <span className="grid grid-cols-4 gap-2 border-t border-border/70 bg-muted/30 p-3 max-sm:gap-1.5 max-sm:border-0 max-sm:bg-transparent max-sm:pt-0">
                                             {[
                                                 ['Profile', row.profile],
                                                 ['Score', row.assignments],
@@ -235,27 +244,24 @@ export default function RecruitmentManagerDashboard({
                                                     'Submitted',
                                                     row.submission_rate,
                                                 ],
-                                                ['Attend.', row.attendance],
+                                                ['Attendance', row.attendance],
                                             ].map(([label, value]) => (
                                                 <span
                                                     key={label as string}
-                                                    className="flex flex-col items-center gap-1"
+                                                    className={cn(
+                                                        'flex flex-col items-center rounded-xl py-1',
+                                                        tone(
+                                                            value as
+                                                                number | null,
+                                                        ),
+                                                    )}
                                                 >
-                                                    <span
-                                                        className={cn(
-                                                            'flex h-8 w-full items-center justify-center rounded-lg text-xs font-semibold tabular-nums',
-                                                            tone(
-                                                                value as
-                                                                    | number
-                                                                    | null,
-                                                            ),
-                                                        )}
-                                                    >
+                                                    <span className="text-sm font-bold tabular-nums">
                                                         {value === null
                                                             ? '—'
                                                             : `${value}%`}
                                                     </span>
-                                                    <span className="text-[10px] text-muted-foreground">
+                                                    <span className="text-[10px] text-foreground/70">
                                                         {label}
                                                     </span>
                                                 </span>
@@ -263,64 +269,6 @@ export default function RecruitmentManagerDashboard({
                                         </span>
                                     </Link>
                                 ))}
-                            </div>
-
-                            <div className="hidden overflow-x-auto rounded-2xl border border-border bg-card/70 p-2 md:block">
-                                <table className="w-full min-w-[640px] text-left text-sm">
-                                    <thead className="text-xs text-muted-foreground">
-                                        <tr>
-                                            <th className="p-2 font-medium">
-                                                Student
-                                            </th>
-                                            <th className="p-2 text-center font-medium">
-                                                Profile
-                                            </th>
-                                            <th className="p-2 text-center font-medium">
-                                                Assignment score
-                                            </th>
-                                            <th className="p-2 text-center font-medium">
-                                                Submitted
-                                            </th>
-                                            <th className="p-2 text-center font-medium">
-                                                Attendance
-                                            </th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {heatmap.rows.map((row) => (
-                                            <tr key={row.id}>
-                                                <td className="p-2">
-                                                    <Link
-                                                        href={studentShow(
-                                                            row.id,
-                                                        )}
-                                                        className="font-medium hover:underline"
-                                                    >
-                                                        {row.name}
-                                                    </Link>
-                                                    <p className="text-xs text-muted-foreground">
-                                                        {[
-                                                            row.student_number,
-                                                            row.batch,
-                                                            row.placement_status ===
-                                                            'hired'
-                                                                ? 'Placed'
-                                                                : null,
-                                                        ]
-                                                            .filter(Boolean)
-                                                            .join(' · ')}
-                                                    </p>
-                                                </td>
-                                                <Cell value={row.profile} />
-                                                <Cell value={row.assignments} />
-                                                <Cell
-                                                    value={row.submission_rate}
-                                                />
-                                                <Cell value={row.attendance} />
-                                            </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
                             </div>
                         </>
                     )}

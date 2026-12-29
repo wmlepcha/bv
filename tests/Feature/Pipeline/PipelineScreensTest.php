@@ -66,6 +66,18 @@ class PipelineScreensTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page->has('rows', 1)->where('rows.0.id', $first->id));
     }
 
+    public function test_stage_tab_counts_ignore_the_stage_filter(): void
+    {
+        $this->approved();
+        $this->approved()->update(['pipeline_stage' => PipelineStage::Joined]);
+
+        $this->actingAs(User::factory()->projectManager()->create())->get($this->mis('/pipeline?stage=joined'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('rows', 1)
+                ->where('counts.none', 1)
+                ->where('counts.joined', 1));
+    }
+
     public function test_screens_never_carry_contact_or_identity_details(): void
     {
         $candidate = $this->approved();

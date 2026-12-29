@@ -25,7 +25,7 @@ class ProjectController extends Controller
     {
         $projects = RecruiterProject::query()
             ->whereNotNull('finalized_at')
-            ->with('owner:id,name')
+            ->with(['owner:id,name', 'entries.requirements'])
             ->withCount([
                 'entries as students_count',
                 'entries as sent_count' => fn ($q) => $q->whereNotNull('sent_to_recruiter_at'),
@@ -46,6 +46,10 @@ class ProjectController extends Controller
                 'approved_count' => $project->approved_count,
                 'updated_by_recruiter' => $project->recruiter_updated_at !== null,
                 'finalized_at' => $project->finalized_at?->toDateTimeString(),
+                'statuses' => $project->entries
+                    ->map(fn (RecruiterProjectCandidate $entry): string => $entry->statusFor($project))
+                    ->values()
+                    ->all(),
             ]);
 
         return Inertia::render('app/recruitment-manager/projects/index', ['projects' => $projects]);

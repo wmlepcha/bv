@@ -40,9 +40,10 @@ class PipelinePresenter
     /**
      * @return Builder<RecruiterProjectCandidate>
      */
-    private function filtered(Request $request): Builder
+    private function filtered(Request $request, bool $byStage = true): Builder
     {
         [$search, $projectId, $stage] = $this->filters($request);
+        $stage = $byStage ? $stage : '';
 
         return $this->eligible()
             ->when($search !== '', fn (Builder $query) => $query->whereHas('studentProfile.user', fn (Builder $user) => $user
@@ -131,7 +132,24 @@ class PipelinePresenter
             'projects' => RecruiterProject::query()->whereNotNull('finalized_at')->orderBy('name')->get(['id', 'name'])
                 ->map(fn (RecruiterProject $project): array => ['id' => $project->id, 'name' => $project->name])->values(),
             'stages' => PipelineStage::options(),
+            'counts' => $this->stageCounts($request),
         ];
+    }
+
+    /**
+     * How many candidates sit at each stage for the current search and project, keyed like the stage filter ('none' = shortlisted).
+     *
+     * @return array<string, int>
+     */
+    private function stageCounts(Request $request): array
+    {
+        $counts = [];
+
+        foreach ($this->filtered($request, byStage: false)->toBase()->selectRaw('pipeline_stage, count(*) as total')->groupBy('pipeline_stage')->get() as $row) {
+            $counts[$row->pipeline_stage ?? 'none'] = (int) $row->total;
+        }
+
+        return $counts;
     }
 
     /**

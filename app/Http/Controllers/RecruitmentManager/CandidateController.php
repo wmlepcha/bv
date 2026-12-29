@@ -54,9 +54,29 @@ class CandidateController extends Controller
                 'status' => $filters['status'] ?? '',
                 'requested' => $request->boolean('requested'),
             ],
+            'counts' => $this->tabCounts(),
             'purposes' => RegistrationPurpose::options(),
             'statuses' => PlacementStatus::options(),
         ]);
+    }
+
+    /**
+     * Numbers shown on the filter tabs; each matches the list its tab opens.
+     *
+     * @return array<string, int>
+     */
+    private function tabCounts(): array
+    {
+        $seekers = fn () => StudentProfile::query()->registeredForPlacement();
+
+        return [
+            'all' => StudentProfile::query()->count(),
+            'requested' => StudentProfile::query()->whereNotNull('placement_requested_at')->count(),
+            'seekers' => $seekers()->count(),
+            'training' => StudentProfile::query()->where('registration_purpose', RegistrationPurpose::Training)->count(),
+            'open' => $seekers()->where('placement_status', PlacementStatus::Open)->count(),
+            'placed' => StudentProfile::query()->where('placement_status', PlacementStatus::Hired)->count(),
+        ];
     }
 
     public function update(UpdateCandidatePlacementRequest $request, StudentProfile $studentProfile): RedirectResponse

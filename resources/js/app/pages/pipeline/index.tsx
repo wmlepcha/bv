@@ -1,5 +1,5 @@
 import { Link, router } from '@inertiajs/react';
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight, Download, Search } from 'lucide-react';
 import { useState } from 'react';
 import { Input } from '@/components/ui/input';
 import {
@@ -33,6 +33,7 @@ type Props = {
     filters: { search: string; project: number | null; stage: string };
     projects: { id: number; name: string }[];
     stages: { value: string; label: string }[];
+    counts: Record<string, number>;
     urls: { index: string; export: string };
 };
 
@@ -44,6 +45,43 @@ const stageTone: Record<string, string> = {
     joined: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400',
     visa_granted: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400',
 };
+
+/** The forward path; rejected and withdrawn leave it. */
+const STEPS = [
+    'interview_scheduled',
+    'interview_done',
+    'selected',
+    'contract_received',
+    'visa_applied',
+    'visa_granted',
+    'joined',
+];
+
+function Track({ stage }: { stage: string | null }) {
+    if (stage === 'rejected' || stage === 'withdrawn') {
+        return null;
+    }
+
+    const reached = stage ? STEPS.indexOf(stage) + 1 : 0;
+
+    return (
+        <span aria-hidden className="flex gap-1">
+            {STEPS.map((step, index) => (
+                <span
+                    key={step}
+                    className={cn(
+                        'h-1.5 flex-1 rounded-full',
+                        index >= reached
+                            ? 'bg-muted-foreground/20'
+                            : reached >= 6
+                              ? 'bg-emerald-600'
+                              : 'bg-brand-cool-dark',
+                    )}
+                />
+            ))}
+        </span>
+    );
+}
 
 export function StageBadge({
     stage,
@@ -107,6 +145,7 @@ export default function PipelineIndex({
     filters,
     projects,
     stages,
+    counts,
     urls,
 }: Props) {
     const [search, setSearch] = useState(filters.search);
@@ -126,41 +165,60 @@ export default function PipelineIndex({
         ),
     ).toString();
 
+    // Stages nobody is in are left out, except the one being viewed.
+    const tabs = [
+        {
+            value: '',
+            label: 'All',
+            count: Object.values(counts).reduce((sum, n) => sum + n, 0),
+        },
+        { value: 'none', label: 'Shortlisted' },
+        ...stages,
+    ]
+        .map((tab) => ({
+            count: counts[tab.value] ?? 0,
+            ...tab,
+        }))
+        .filter(
+            (tab) =>
+                tab.value === '' ||
+                tab.count > 0 ||
+                tab.value === filters.stage,
+        );
+
     return (
         <>
             <PrivateSeoHead title="Candidate pipeline" />
-            <div className="flex flex-col gap-5 p-2 sm:px-4">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div>
-                        <h1 className="text-2xl font-semibold tracking-tight">
-                            Candidate pipeline
-                        </h1>
-                        <p className="mt-2 text-sm text-muted-foreground">
-                            Candidates a recruiter has approved. Open one to
-                            record interviews, selection, contract, visa and
-                            joining.
-                        </p>
-                    </div>
+            <div className="flex w-full max-w-5xl flex-col gap-4 p-2 sm:px-4">
+                <div className="flex items-center justify-between gap-3">
+                    <h1 className="text-2xl font-bold tracking-tight">
+                        Pipeline
+                    </h1>
                     <a
                         href={`${urls.export}${exportQuery ? `?${exportQuery}` : ''}`}
-                        className="rounded-lg border border-input px-3 py-1.5 text-sm font-medium hover:bg-muted"
+                        className="flex h-9 items-center gap-1.5 rounded-full border border-border bg-card px-4 text-sm font-semibold active:scale-95"
                     >
-                        Download CSV
+                        <Download className="size-4" />
+                        CSV
                     </a>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+                <div className="flex flex-col gap-2 sm:flex-row">
                     <form
-                        className="col-span-2 min-w-48 sm:flex-1"
+                        className="relative flex-1"
                         onSubmit={(event) => {
                             event.preventDefault();
                             filter({ search });
                         }}
                     >
+                        <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
                         <Input
+                            type="search"
+                            aria-label="Search name or candidate ID"
                             value={search}
                             onChange={(event) => setSearch(event.target.value)}
                             placeholder="Search name or candidate ID"
+                            className="h-11 rounded-full bg-card pl-10"
                         />
                     </form>
                     <Pick
@@ -174,121 +232,92 @@ export default function PipelineIndex({
                         onChange={(project) =>
                             filter({ project: project === '' ? null : project })
                         }
-                        className="sm:w-56"
-                    />
-                    <Pick
-                        title="Stage"
-                        allLabel="Any stage"
-                        options={[
-                            {
-                                value: 'none',
-                                label: 'Shortlisted (no stage yet)',
-                            },
-                            ...stages,
-                        ]}
-                        value={filters.stage}
-                        onChange={(stage) => filter({ stage })}
-                        className="sm:w-52"
+                        className="h-11! rounded-full bg-card px-4 sm:w-60"
                     />
                 </div>
 
+                <div
+                    role="group"
+                    aria-label="Stage"
+                    className="flex [scrollbar-width:none] gap-2 overflow-x-auto lg:flex-wrap [&::-webkit-scrollbar]:hidden"
+                >
+                    {tabs.map((tab) => {
+                        const active = filters.stage === tab.value;
+
+                        return (
+                            <button
+                                key={tab.value}
+                                type="button"
+                                aria-pressed={active}
+                                onClick={() => filter({ stage: tab.value })}
+                                className={cn(
+                                    'flex min-h-9 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-semibold whitespace-nowrap active:scale-95',
+                                    active
+                                        ? 'bg-foreground text-background'
+                                        : 'border border-border bg-card',
+                                )}
+                            >
+                                {tab.label}
+                                <span
+                                    className={cn(
+                                        'tabular-nums',
+                                        !active && 'text-muted-foreground',
+                                    )}
+                                >
+                                    {tab.count}
+                                </span>
+                            </button>
+                        );
+                    })}
+                </div>
+
                 {rows.length === 0 ? (
-                    <p className="rounded-xl border border-border bg-muted/40 p-6 text-center text-sm text-muted-foreground">
-                        No approved candidates match these filters.
+                    <p className="rounded-3xl border border-dashed border-border p-10 text-center text-sm text-muted-foreground">
+                        No approved candidates match. Try another stage, project
+                        or name.
                     </p>
                 ) : (
-                    <>
-                        <div className="flex flex-col gap-3 md:hidden">
-                            {rows.map((row) => (
+                    <ul className="divide-y divide-border overflow-hidden rounded-3xl border border-border bg-card">
+                        {rows.map((row) => (
+                            <li key={row.id}>
                                 <Link
-                                    key={row.id}
                                     href={open(row)}
-                                    className="flex items-center gap-3 rounded-2xl border border-border bg-card p-4 active:bg-muted/50"
+                                    className="group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 p-4 transition-colors active:bg-muted/60 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_15rem_auto] md:hover:bg-muted/40"
                                 >
-                                    <span className="min-w-0 flex-1">
-                                        <span className="block truncate text-base font-semibold capitalize">
+                                    <span className="min-w-0">
+                                        <span className="block truncate text-base font-bold capitalize group-hover:underline">
                                             {row.name}
                                         </span>
                                         <span className="block truncate text-xs text-muted-foreground">
-                                            {row.student_number ?? '—'} ·{' '}
+                                            {row.student_number ?? 'No ID'}
+                                        </span>
+                                    </span>
+                                    <ChevronRight className="size-5 text-muted-foreground md:order-last" />
+                                    <span className="col-span-2 min-w-0 md:col-span-1">
+                                        <span className="block truncate text-sm capitalize">
                                             {row.project}
                                         </span>
-                                        <span className="mt-2 block">
+                                        <span className="block truncate text-xs text-muted-foreground">
+                                            {[row.country, row.recruiter]
+                                                .filter(Boolean)
+                                                .join(' · ')}
+                                        </span>
+                                    </span>
+                                    <span className="col-span-2 flex flex-col items-start gap-1.5 md:col-span-1 md:items-stretch">
+                                        <span>
                                             <StageBadge
                                                 stage={row.stage}
                                                 label={row.stage_label}
                                             />
                                         </span>
+                                        <span className="w-full">
+                                            <Track stage={row.stage} />
+                                        </span>
                                     </span>
-                                    <ChevronRight className="size-5 shrink-0 text-muted-foreground" />
                                 </Link>
-                            ))}
-                        </div>
-
-                        <div className="hidden overflow-x-auto rounded-2xl border border-border bg-card/70 md:block">
-                            <table className="w-full min-w-[720px] text-left text-sm">
-                                <thead className="border-b border-border text-xs text-muted-foreground">
-                                    <tr>
-                                        <th className="p-3 font-medium">
-                                            Candidate
-                                        </th>
-                                        <th className="p-3 font-medium">
-                                            Project
-                                        </th>
-                                        <th className="p-3 font-medium">
-                                            Recruiter
-                                        </th>
-                                        <th className="p-3 font-medium">
-                                            Stage
-                                        </th>
-                                        <th className="p-3" />
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {rows.map((row) => (
-                                        <tr
-                                            key={row.id}
-                                            className="border-b border-border/60 last:border-0"
-                                        >
-                                            <td className="p-3">
-                                                <span className="block font-medium capitalize">
-                                                    {row.name}
-                                                </span>
-                                                <span className="block text-xs text-muted-foreground">
-                                                    {row.student_number ?? '—'}
-                                                </span>
-                                            </td>
-                                            <td className="p-3">
-                                                <span className="block">
-                                                    {row.project}
-                                                </span>
-                                                <span className="block text-xs text-muted-foreground">
-                                                    {row.country}
-                                                </span>
-                                            </td>
-                                            <td className="p-3">
-                                                {row.recruiter}
-                                            </td>
-                                            <td className="p-3">
-                                                <StageBadge
-                                                    stage={row.stage}
-                                                    label={row.stage_label}
-                                                />
-                                            </td>
-                                            <td className="p-3 text-right">
-                                                <Link
-                                                    href={open(row)}
-                                                    className="text-sm font-medium text-primary hover:underline"
-                                                >
-                                                    Open
-                                                </Link>
-                                            </td>
-                                        </tr>
-                                    ))}
-                                </tbody>
-                            </table>
-                        </div>
-                    </>
+                            </li>
+                        ))}
+                    </ul>
                 )}
 
                 {pagination.links.length > 3 && (

@@ -1,4 +1,4 @@
-import { User } from 'lucide-react';
+import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 import { MonthlyList } from '@app/components/monthly-attendance';
@@ -21,25 +21,6 @@ function formatDate(value: string | null): string {
           });
 }
 
-function courseStatus(
-    course: NonNullable<LanguageProgress['course']>,
-): { label: string; className: string } | null {
-    if (course.elapsed_percent === null || !course.starts_on) {
-        return null;
-    }
-
-    if (new Date(`${course.starts_on}T00:00:00`) > new Date()) {
-        return { label: 'Upcoming', className: 'bg-sky-600/15 text-sky-600' };
-    }
-
-    return course.elapsed_percent >= 100
-        ? { label: 'Completed', className: 'bg-muted text-muted-foreground' }
-        : {
-              label: 'In progress',
-              className: 'bg-emerald-600/15 text-emerald-600',
-          };
-}
-
 export const LEVEL_COLORS: Record<string, string> = {
     A1: 'bg-sky-600',
     A2: 'bg-emerald-600',
@@ -47,41 +28,113 @@ export const LEVEL_COLORS: Record<string, string> = {
     B2: 'bg-violet-600',
 };
 
-const STATUS_STYLES: Record<string, string> = {
-    graded: 'bg-emerald-600/15 text-emerald-600',
-    submitted: 'bg-sky-600/15 text-sky-600',
-    pending: 'bg-muted text-muted-foreground',
-    overdue: 'bg-destructive/15 text-destructive',
-};
+const LEVELS = Object.keys(LEVEL_COLORS);
+const PREVIEW = 4;
 
-function Card({ title, children }: { title: string; children: ReactNode }) {
+function courseStatus(
+    course: NonNullable<LanguageProgress['course']>,
+): string | null {
+    if (course.elapsed_percent === null || !course.starts_on) {
+        return null;
+    }
+
+    if (new Date(`${course.starts_on}T00:00:00`) > new Date()) {
+        return 'Upcoming';
+    }
+
+    return course.elapsed_percent >= 100 ? 'Completed' : 'In progress';
+}
+
+function Heading({ title, aside }: { title: string; aside?: ReactNode }) {
     return (
-        <section className="rounded-3xl border border-border bg-card/40 p-4 sm:p-6">
-            <h2 className="text-sm font-semibold tracking-wide text-muted-foreground uppercase">
-                {title}
-            </h2>
-            <div className="mt-4">{children}</div>
+        <div className="flex items-baseline justify-between gap-3">
+            <h2 className="text-xl font-bold tracking-tight">{title}</h2>
+            {aside}
+        </div>
+    );
+}
+
+/** The course as a pass: where the student is on the A1 to B2 ladder. */
+function CoursePass({
+    course,
+}: {
+    course: NonNullable<LanguageProgress['course']>;
+}) {
+    const status = courseStatus(course);
+    const at = LEVELS.indexOf(course.level);
+
+    return (
+        <section
+            aria-label="Current course"
+            className="rounded-3xl bg-brand-cool-dark p-5 text-white"
+        >
+            <div className="flex items-start justify-between gap-3">
+                <h2 className="text-2xl leading-tight font-bold">
+                    {course.language_label} {course.level}
+                </h2>
+                {status && (
+                    <span className="shrink-0 rounded-full bg-white px-3 py-1 text-xs font-bold text-brand-cool-dark">
+                        {status}
+                    </span>
+                )}
+            </div>
+            <p className="text-sm text-white/80">
+                {[course.batch_name, course.center_name]
+                    .filter(Boolean)
+                    .join(' · ')}
+            </p>
+
+            {at >= 0 && (
+                <ol
+                    aria-label={`Level ${course.level}`}
+                    className="mt-5 grid grid-cols-4 gap-1.5"
+                >
+                    {LEVELS.map((level, index) => (
+                        <li
+                            key={level}
+                            aria-current={index === at ? 'step' : undefined}
+                            className={cn(
+                                'rounded-xl py-2 text-center text-sm font-bold',
+                                index === at && 'bg-white text-brand-cool-dark',
+                                index < at && 'bg-white/25',
+                                index > at &&
+                                    'border-2 border-dashed border-white/35 text-white/70',
+                            )}
+                        >
+                            {level}
+                        </li>
+                    ))}
+                </ol>
+            )}
+
+            {course.elapsed_percent !== null && (
+                <div className="mt-4">
+                    <div className="h-2 overflow-hidden rounded-full bg-white/25">
+                        <div
+                            className="h-full rounded-full bg-white"
+                            style={{ width: `${course.elapsed_percent}%` }}
+                        />
+                    </div>
+                    <p className="mt-1.5 flex justify-between gap-3 text-xs text-white/80 tabular-nums">
+                        <span>{formatDate(course.starts_on)}</span>
+                        <span className="font-bold text-white">
+                            {course.elapsed_percent}%
+                        </span>
+                        <span>{formatDate(course.ends_on)}</span>
+                    </p>
+                </div>
+            )}
+
+            <p className="mt-4 border-t-2 border-dashed border-white/35 pt-3 text-sm">
+                Trainer:{' '}
+                <span className="font-semibold">
+                    {course.trainer_name ?? 'Not assigned'}
+                </span>
+                <span className="block text-xs text-white/80">
+                    Enrolled {formatDate(course.enrolled_on)}
+                </span>
+            </p>
         </section>
-    );
-}
-
-function Bar({ percent }: { percent: number }) {
-    return (
-        <div className="h-2 overflow-hidden rounded-full bg-muted">
-            <div
-                className="h-full rounded-full bg-brand-cool"
-                style={{ width: `${percent}%` }}
-            />
-        </div>
-    );
-}
-
-function Stat({ label, value }: { label: string; value: string | number }) {
-    return (
-        <div className="rounded-2xl border border-border bg-card/60 p-4">
-            <p className="text-2xl font-semibold tabular-nums">{value}</p>
-            <p className="text-xs text-muted-foreground">{label}</p>
-        </div>
     );
 }
 
@@ -92,188 +145,91 @@ export default function CandidateLanguageProgress({
     language: LanguageProgress;
     cv: CvProfile;
 }) {
-    const { course, assignments, self_assessment: skills } = language;
-    const status = course ? courseStatus(course) : null;
+    const {
+        course,
+        assignments,
+        attendance,
+        self_assessment: skills,
+    } = language;
+    const [showAll, setShowAll] = useState(false);
+
+    // "pending" from the server includes the overdue ones.
+    const parts = [
+        ['Graded', assignments.graded, 'bg-emerald-600'],
+        ['Awaiting grading', assignments.submitted, 'bg-sky-600'],
+        [
+            'Not submitted',
+            assignments.pending - assignments.overdue,
+            'bg-slate-400',
+        ],
+        ['Overdue', assignments.overdue, 'bg-red-600'],
+    ] as const;
+    const items = showAll
+        ? assignments.items
+        : assignments.items.slice(0, PREVIEW);
 
     return (
-        <div className="flex flex-col gap-4">
-            <Card title="Current course">
-                {course ? (
-                    <div className="flex flex-col gap-5">
-                        <div className="flex items-center gap-4">
-                            <div
-                                className={cn(
-                                    'flex size-16 shrink-0 flex-col items-center justify-center rounded-2xl text-white shadow-sm',
-                                    LEVEL_COLORS[course.level] ??
-                                        'bg-slate-600',
-                                )}
-                            >
-                                <span className="text-2xl leading-none font-bold">
-                                    {course.level}
+        <div className="flex w-full max-w-3xl flex-col gap-8 lg:grid lg:max-w-6xl lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:items-start lg:gap-5">
+            <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-5">
+                <div className="order-1">
+                    {course ? (
+                        <CoursePass course={course} />
+                    ) : (
+                        <p className="rounded-3xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
+                            Not enrolled in a batch yet.
+                        </p>
+                    )}
+                </div>
+                <section className="order-4 flex flex-col gap-3 lg:rounded-3xl lg:border lg:border-border lg:bg-card lg:p-6">
+                    <Heading
+                        title="In their words"
+                        aside={
+                            skills && (
+                                <span className="text-sm text-muted-foreground">
+                                    {skills.level} course feedback
                                 </span>
-                                <span className="mt-1 text-[10px] font-medium tracking-wide uppercase opacity-80">
-                                    Level
-                                </span>
-                            </div>
-                            <div className="min-w-0">
-                                <p className="text-xl font-semibold">
-                                    {course.language_label}
-                                </p>
-                                <p className="text-sm text-muted-foreground">
-                                    {course.batch_name}
-                                    {course.center_name &&
-                                        ` · ${course.center_name}`}
-                                </p>
-                            </div>
-                        </div>
-
-                        <div className="flex items-center gap-3 rounded-2xl bg-muted/50 px-3 py-2.5">
-                            <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-brand-cool/15 text-brand-cool">
-                                <User className="size-4" />
-                            </span>
-                            <div className="min-w-0">
-                                <p className="text-xs text-muted-foreground">
-                                    Trainer
-                                </p>
-                                <p className="truncate text-sm font-medium">
-                                    {course.trainer_name ?? '—'}
-                                </p>
-                            </div>
-                            {status && (
-                                <span
-                                    className={cn(
-                                        'ml-auto shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold',
-                                        status.className,
-                                    )}
-                                >
-                                    {status.label}
-                                </span>
-                            )}
-                        </div>
-
-                        <dl className="grid grid-cols-3 gap-2">
-                            {(
-                                [
-                                    ['Enrolled', course.enrolled_on],
-                                    ['Starts', course.starts_on],
-                                    ['Ends', course.ends_on],
-                                ] as const
-                            ).map(([label, value]) => (
-                                <div
-                                    key={label}
-                                    className="rounded-2xl border border-border bg-card/60 px-3 py-2.5"
-                                >
-                                    <dt className="text-[11px] text-muted-foreground">
-                                        {label}
-                                    </dt>
-                                    <dd className="mt-0.5 text-[13px] leading-tight font-semibold">
-                                        {formatDate(value)}
-                                    </dd>
-                                </div>
-                            ))}
-                        </dl>
-
-                        {course.elapsed_percent !== null && (
-                            <div>
-                                <div className="mb-1.5 flex justify-between text-xs text-muted-foreground">
-                                    <span>Course progress</span>
-                                    <span className="font-semibold text-foreground">
-                                        {course.elapsed_percent}%
-                                    </span>
-                                </div>
-                                <Bar percent={course.elapsed_percent} />
-                            </div>
-                        )}
-                    </div>
-                ) : (
-                    <p className="text-sm text-muted-foreground">
-                        Not enrolled in a batch yet.
-                    </p>
-                )}
-            </Card>
-
-            <div className="grid grid-cols-2 gap-3 lg:grid-cols-5 [&>*:last-child]:col-span-2 lg:[&>*:last-child]:col-span-1">
-                <Stat label="Assignments" value={assignments.total} />
-                <Stat label="Graded" value={assignments.graded} />
-                <Stat label="Awaiting grading" value={assignments.submitted} />
-                <Stat label="Not submitted" value={assignments.pending} />
-                <Stat
-                    label="Average score"
-                    value={
-                        assignments.average_percent === null
-                            ? '—'
-                            : `${assignments.average_percent}%`
-                    }
-                />
-            </div>
-
-            <Card title="Assignments">
-                {assignments.items.length === 0 ? (
-                    <p className="text-sm text-muted-foreground">
-                        No assignments yet.
-                    </p>
-                ) : (
-                    <ul className="divide-y divide-border">
-                        {assignments.items.map((item) => (
-                            <li
-                                key={item.id}
-                                className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-2 py-3 sm:flex sm:gap-4"
-                            >
-                                <div className="col-start-1 row-start-1 min-w-0 flex-1">
-                                    <p className="truncate text-sm font-medium">
-                                        {item.title}
-                                    </p>
-                                    {item.due_at && (
-                                        <p className="text-xs text-muted-foreground">
-                                            Due {item.due_at}
-                                        </p>
-                                    )}
-                                </div>
-                                {item.percent !== null && (
-                                    <div className="col-start-1 row-start-2 w-full sm:w-40">
-                                        <Bar percent={item.percent} />
-                                    </div>
-                                )}
-                                <span className="col-start-2 row-start-2 text-sm font-semibold tabular-nums sm:w-16 sm:text-right">
-                                    {item.score !== null
-                                        ? `${item.score} / ${item.max_score}`
-                                        : ''}
-                                </span>
-                                <span
-                                    className={cn(
-                                        'col-start-2 row-start-1 w-fit justify-self-end rounded-full px-2.5 py-1 text-xs font-medium capitalize',
-                                        STATUS_STYLES[item.status],
-                                    )}
-                                >
-                                    {item.status}
-                                </span>
-                            </li>
-                        ))}
-                    </ul>
-                )}
-            </Card>
-
-            <div className="grid gap-4 md:grid-cols-2">
-                <Card title="Self-assessment">
+                            )
+                        }
+                    />
                     {skills ? (
-                        <dl className="grid gap-3 text-sm">
+                        <dl className="grid gap-3">
                             <div>
                                 <dt className="text-xs text-muted-foreground">
-                                    Confidence at {skills.level}
+                                    Confidence
                                 </dt>
-                                <dd>{skills.confidence} / 5</dd>
+                                <dd className="flex items-center gap-1.5">
+                                    {[1, 2, 3, 4, 5].map((step) => (
+                                        <span
+                                            key={step}
+                                            aria-hidden
+                                            className={cn(
+                                                'size-3 rounded-full',
+                                                step <= skills.confidence
+                                                    ? 'bg-primary'
+                                                    : 'bg-border',
+                                            )}
+                                        />
+                                    ))}
+                                    <span className="ml-1 font-semibold">
+                                        {skills.confidence} of 5
+                                    </span>
+                                </dd>
                             </div>
                             <div>
                                 <dt className="text-xs text-muted-foreground">
-                                    Most improved skill
+                                    Most improved
                                 </dt>
-                                <dd>{skills.most_improved}</dd>
+                                <dd className="font-semibold">
+                                    {skills.most_improved}
+                                </dd>
                             </div>
                             <div>
                                 <dt className="text-xs text-muted-foreground">
                                     Wants to improve
                                 </dt>
-                                <dd>{skills.needs_improvement}</dd>
+                                <dd className="font-semibold">
+                                    {skills.needs_improvement}
+                                </dd>
                             </div>
                         </dl>
                     ) : (
@@ -281,93 +237,208 @@ export default function CandidateLanguageProgress({
                             No course feedback submitted yet.
                         </p>
                     )}
-                </Card>
+                </section>
 
-                <Card title="Languages (from CV)">
+                <section className="order-5 flex flex-col gap-3 lg:rounded-3xl lg:border lg:border-border lg:bg-card lg:p-6">
+                    <Heading title="Languages on CV" />
                     {cv.vitae.bilingual.length === 0 ? (
                         <p className="text-sm text-muted-foreground">
                             No languages listed.
                         </p>
                     ) : (
-                        <ul className="grid gap-2 text-sm">
+                        <ul className="divide-y divide-border">
                             {cv.vitae.bilingual.map((entry, index) => (
                                 <li
                                     key={index}
-                                    className="flex justify-between gap-4"
+                                    className="flex justify-between gap-4 py-2.5"
                                 >
-                                    <span className="font-medium">
+                                    <span className="font-semibold">
                                         {entry.language}
                                     </span>
-                                    <span className="text-muted-foreground">
+                                    <span className="text-right text-sm text-muted-foreground">
                                         {[
                                             entry.proficiency,
                                             entry.certification_level,
                                         ]
                                             .filter(Boolean)
-                                            .join(' · ') || '—'}
+                                            .join(' · ') || 'Level not given'}
                                     </span>
                                 </li>
                             ))}
                         </ul>
                     )}
-                    <p className="mt-4 text-xs text-muted-foreground">
+                    <p className="text-sm text-muted-foreground">
                         Study materials saved:{' '}
-                        <span className="font-medium text-foreground">
+                        <span className="font-semibold text-foreground">
                             {language.study_bank_saved}
                         </span>
                     </p>
-                </Card>
+                </section>
             </div>
-
-            <Card title="Attendance">
-                {language.attendance.total_sessions === 0 ? (
-                    <p className="text-sm text-muted-foreground">
-                        No classes have been recorded yet.
-                    </p>
-                ) : (
-                    <div className="flex flex-col gap-4">
-                        <div className="flex items-end justify-between gap-4">
-                            <p className="text-4xl font-semibold tabular-nums">
-                                {language.attendance.percentage === null
-                                    ? '—'
-                                    : `${language.attendance.percentage}%`}
-                            </p>
+            <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-5">
+                <section className="order-2 flex flex-col gap-3 lg:rounded-3xl lg:border lg:border-border lg:bg-card lg:p-6">
+                    <Heading
+                        title="Attendance"
+                        aside={
+                            attendance.percentage !== null && (
+                                <span className="text-2xl font-bold tabular-nums">
+                                    {attendance.percentage}%
+                                </span>
+                            )
+                        }
+                    />
+                    {attendance.total_sessions === 0 ? (
+                        <p className="text-sm text-muted-foreground">
+                            No classes have been recorded yet.
+                        </p>
+                    ) : (
+                        <>
                             <p className="text-sm text-muted-foreground">
-                                {language.attendance.attended} of{' '}
-                                {language.attendance.total_sessions -
-                                    language.attendance.excused}{' '}
+                                {attendance.attended} of{' '}
+                                {attendance.total_sessions - attendance.excused}{' '}
                                 classes attended
-                                {language.attendance.excused > 0 &&
-                                    ` · ${language.attendance.excused} on leave`}
+                                {attendance.excused > 0 &&
+                                    ` · ${attendance.excused} on leave`}
                             </p>
-                        </div>
-                        {language.attendance.percentage !== null && (
-                            <Bar percent={language.attendance.percentage} />
-                        )}
-                        <ul
-                            className="flex flex-wrap gap-1.5"
-                            aria-label="Recent classes"
-                        >
-                            {language.attendance.recent.map((item, index) => (
-                                <li
-                                    key={`${item.date}-${index}`}
-                                    title={`${item.date}: ${item.status}`}
-                                    className={cn(
-                                        'size-3.5 rounded-full',
-                                        item.status === 'present' &&
-                                            'bg-emerald-500',
-                                        item.status === 'excused' &&
-                                            'bg-sky-500',
-                                        item.status === 'absent' &&
-                                            'bg-destructive',
-                                    )}
-                                />
-                            ))}
-                        </ul>
-                        <MonthlyList months={language.attendance.monthly} bare />
-                    </div>
-                )}
-            </Card>
+                            {/* One block per recent class; height as well as colour tells absent apart. */}
+                            <ul
+                                className="flex h-8 items-end gap-1"
+                                aria-label="Recent classes"
+                            >
+                                {attendance.recent.map((item, index) => (
+                                    <li
+                                        key={`${item.date}-${index}`}
+                                        title={`${item.date}: ${item.status}`}
+                                        aria-label={`${item.date}: ${item.status}`}
+                                        className={cn(
+                                            'max-w-3 flex-1 rounded-sm',
+                                            item.status === 'present' &&
+                                                'h-8 bg-emerald-600',
+                                            item.status === 'excused' &&
+                                                'h-5 bg-sky-600',
+                                            item.status === 'absent' &&
+                                                'h-3 bg-red-600',
+                                        )}
+                                    />
+                                ))}
+                            </ul>
+                            <details>
+                                <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-brand-cool">
+                                    Month by month
+                                </summary>
+                                <MonthlyList months={attendance.monthly} bare />
+                            </details>
+                        </>
+                    )}
+                </section>
+
+                <section className="order-3 flex flex-col gap-3 lg:rounded-3xl lg:border lg:border-border lg:bg-card lg:p-6">
+                    <Heading
+                        title="Assignments"
+                        aside={
+                            assignments.average_percent !== null && (
+                                <span className="text-sm text-muted-foreground">
+                                    Average{' '}
+                                    <span className="text-2xl font-bold text-foreground tabular-nums">
+                                        {assignments.average_percent}%
+                                    </span>
+                                </span>
+                            )
+                        }
+                    />
+                    {assignments.total === 0 ? (
+                        <p className="text-sm text-muted-foreground">
+                            No assignments yet.
+                        </p>
+                    ) : (
+                        <>
+                            <div
+                                aria-hidden
+                                className="flex h-3 gap-0.5 overflow-hidden rounded-full"
+                            >
+                                {parts.map(
+                                    ([label, count, color]) =>
+                                        count > 0 && (
+                                            <span
+                                                key={label}
+                                                className={color}
+                                                style={{ flexGrow: count }}
+                                            />
+                                        ),
+                                )}
+                            </div>
+                            <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+                                {parts.map(
+                                    ([label, count, color]) =>
+                                        count > 0 && (
+                                            <li
+                                                key={label}
+                                                className="flex items-center gap-1.5"
+                                            >
+                                                <span
+                                                    className={cn(
+                                                        'size-2.5 rounded-full',
+                                                        color,
+                                                    )}
+                                                />
+                                                <span className="font-bold tabular-nums">
+                                                    {count}
+                                                </span>
+                                                {label}
+                                            </li>
+                                        ),
+                                )}
+                            </ul>
+                            <ul className="divide-y divide-border">
+                                {items.map((item) => (
+                                    <li
+                                        key={item.id}
+                                        className="flex items-center justify-between gap-3 py-3"
+                                    >
+                                        <div className="min-w-0">
+                                            <p className="truncate font-semibold">
+                                                {item.title}
+                                            </p>
+                                            <p
+                                                className={cn(
+                                                    'text-xs capitalize',
+                                                    item.status === 'overdue'
+                                                        ? 'font-semibold text-destructive'
+                                                        : 'text-muted-foreground',
+                                                )}
+                                            >
+                                                {item.status}
+                                                {item.due_at &&
+                                                    ` · Due ${formatDate(item.due_at)}`}
+                                            </p>
+                                        </div>
+                                        {item.score !== null && (
+                                            <span className="shrink-0 text-lg font-bold tabular-nums">
+                                                {item.score}
+                                                <span className="text-sm font-normal text-muted-foreground">
+                                                    /{item.max_score}
+                                                </span>
+                                            </span>
+                                        )}
+                                    </li>
+                                ))}
+                            </ul>
+                            {assignments.items.length > PREVIEW && (
+                                <button
+                                    type="button"
+                                    aria-expanded={showAll}
+                                    onClick={() => setShowAll(!showAll)}
+                                    className="min-h-11 rounded-full border border-border text-sm font-semibold active:scale-95"
+                                >
+                                    {showAll
+                                        ? 'Show fewer'
+                                        : `Show all ${assignments.items.length}`}
+                                </button>
+                            )}
+                        </>
+                    )}
+                </section>
+            </div>
         </div>
     );
 }

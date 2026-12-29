@@ -4,6 +4,7 @@ export type DocumentItem = {
     label: string;
     href: string;
     kind: 'file' | 'image' | 'link';
+    group: string;
 };
 
 export type PreviewMode = 'image' | 'pdf';
@@ -64,6 +65,7 @@ export function collectDocuments(cv: CvProfile): DocumentItem[] {
 
     if (cv.passport_document_url) {
         items.push({
+            group: 'Identity',
             label: 'Passport / ID document',
             href: cv.passport_document_url,
             kind: 'file',
@@ -72,6 +74,7 @@ export function collectDocuments(cv: CvProfile): DocumentItem[] {
 
     if (cv.drivers_license_document_url) {
         items.push({
+            group: 'Identity',
             label: "Driver's license",
             href: cv.drivers_license_document_url,
             kind: 'file',
@@ -80,6 +83,7 @@ export function collectDocuments(cv: CvProfile): DocumentItem[] {
 
     if (cv.passport_photo_url) {
         items.push({
+            group: 'Identity',
             label: 'Passport photo',
             href: cv.passport_photo_url,
             kind: 'image',
@@ -88,6 +92,7 @@ export function collectDocuments(cv: CvProfile): DocumentItem[] {
 
     if (cv.full_body_photo_url) {
         items.push({
+            group: 'Identity',
             label: 'Full-body photo',
             href: cv.full_body_photo_url,
             kind: 'image',
@@ -99,6 +104,7 @@ export function collectDocuments(cv: CvProfile): DocumentItem[] {
 
         if (href) {
             items.push({
+                group: 'Work',
                 label: experience.organization
                     ? `Experience letter — ${experience.organization}`
                     : 'Experience letter',
@@ -113,6 +119,7 @@ export function collectDocuments(cv: CvProfile): DocumentItem[] {
 
         if (href) {
             items.push({
+                group: 'Education and training',
                 label: qualification.title
                     ? `Education — ${qualification.title}`
                     : 'Education certificate',
@@ -127,6 +134,7 @@ export function collectDocuments(cv: CvProfile): DocumentItem[] {
 
         if (href) {
             items.push({
+                group: 'Education and training',
                 label: training.topic
                     ? `Training — ${training.topic}`
                     : 'Training certificate',
@@ -147,6 +155,7 @@ export function collectDocuments(cv: CvProfile): DocumentItem[] {
 
         if (fileHref) {
             items.push({
+                group: 'Seminars and publications',
                 label: entry.topic ?? 'Activity evidence',
                 href: fileHref,
                 kind: 'file',
@@ -155,6 +164,7 @@ export function collectDocuments(cv: CvProfile): DocumentItem[] {
 
         if (entry.link_url) {
             items.push({
+                group: 'Seminars and publications',
                 label: entry.topic ? `Link — ${entry.topic}` : 'External link',
                 href: entry.link_url,
                 kind: 'link',
@@ -167,6 +177,7 @@ export function collectDocuments(cv: CvProfile): DocumentItem[] {
 
         if (href) {
             items.push({
+                group: 'Licences and certificates',
                 label: cert.name ?? 'Certification',
                 href,
                 kind: 'file',
@@ -179,6 +190,7 @@ export function collectDocuments(cv: CvProfile): DocumentItem[] {
 
         if (href) {
             items.push({
+                group: 'Licences and certificates',
                 label: license.title ?? 'License',
                 href,
                 kind: 'file',
@@ -191,6 +203,7 @@ export function collectDocuments(cv: CvProfile): DocumentItem[] {
 
         if (href) {
             items.push({
+                group: 'Languages',
                 label: bilingual.language
                     ? `Language certificate — ${bilingual.language}`
                     : 'Language certificate',

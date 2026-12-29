@@ -7,7 +7,7 @@ import { send } from '@/routes/verification';
 import type { Auth } from '@/types';
 import { AvatarPicker } from '@app/components/avatar-picker';
 import DeleteUser from '@app/components/delete-user';
-import { ActionBar, FormGroup, InputRow } from '@app/components/native/form';
+import { FormGroup, InputRow } from '@app/components/native/form';
 import { TrainerPhotoField } from '@app/pages/training-manager/trainers/trainer-photo-field';
 import { PrivateSeoHead } from '@shared/components/seo-head';
 
@@ -48,17 +48,24 @@ export default function Profile({
                 options={{
                     preserveScroll: true,
                 }}
-                className="space-y-4"
+                className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2 lg:grid-rows-[auto_1fr]"
             >
                 {({ processing, errors }) => (
                     <>
-                        <FormGroup title="Photo">
+                        <FormGroup title="Photo" className="lg:row-span-2">
                             <div className="space-y-6 p-4">
                                 <TrainerPhotoField
                                     error={errors.avatar}
                                     existingUrl={photo_url}
                                     allowRemove
-                                    description="JPG or PNG, up to 2MB. This photo appears on your trainer profile."
+                                    description={
+                                        [
+                                            'teacher',
+                                            'training_manager',
+                                        ].includes(auth.user?.role ?? '')
+                                            ? 'This photo appears on your trainer profile.'
+                                            : 'Shown next to your name.'
+                                    }
                                 />
                                 <AvatarPicker
                                     animals={avatar_animals}
@@ -117,15 +124,15 @@ export default function Profile({
                             />
                         </FormGroup>
 
-                        <ActionBar>
+                        <div className="sticky bottom-[var(--app-bottom-h,0px)] z-10 bg-background py-2 lg:static lg:col-start-2 lg:py-0">
                             <Button
                                 disabled={processing}
-                                className="h-12 w-full rounded-full text-base"
+                                className="h-11 w-full rounded-full text-base"
                                 data-test="update-profile-button"
                             >
                                 Save changes
                             </Button>
-                        </ActionBar>
+                        </div>
                     </>
                 )}
             </Form>
@@ -138,7 +145,7 @@ export default function Profile({
                             ? 'Recruiters can see your profile.'
                             : 'Want to be considered by recruiters? Ask BV to switch you to Training + Placement.'
                     }
-                    className="mt-4"
+                    className="lg:max-w-[calc(50%-0.5rem)]"
                 >
                     <div className="flex items-center justify-between gap-3 p-4">
                         <span className="text-sm font-medium">

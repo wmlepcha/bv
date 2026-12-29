@@ -1,28 +1,28 @@
 import { Link } from '@inertiajs/react';
+import { Palette, ShieldCheck, UserRound } from 'lucide-react';
 import type { PropsWithChildren } from 'react';
 import { useCurrentUrl } from '@/hooks/use-current-url';
-import { cn, toUrl } from '@/lib/utils';
+import { cn } from '@/lib/utils';
 import { edit as editAppearance } from '@/routes/appearance';
 import { edit } from '@/routes/profile';
 import { edit as editSecurity } from '@/routes/security';
 import type { NavItem } from '@/types';
-import Heading from '@shared/components/heading';
 
 const sidebarNavItems: NavItem[] = [
     {
         title: 'Profile',
         href: edit(),
-        icon: null,
+        icon: UserRound,
     },
     {
         title: 'Security',
         href: editSecurity(),
-        icon: null,
+        icon: ShieldCheck,
     },
     {
         title: 'Appearance',
         href: editAppearance(),
-        icon: null,
+        icon: Palette,
     },
 ];
 
@@ -30,41 +30,33 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
     const { isCurrentOrParentUrl } = useCurrentUrl();
 
     return (
-        <div className="px-2 py-4 sm:px-4 md:py-6">
-            <Heading
-                title="Settings"
-                description="Manage your profile and account settings"
-            />
+        <div className="flex w-full max-w-5xl flex-col gap-4 p-2 pb-8 sm:px-4">
+            <h1 className="text-2xl font-bold tracking-tight">Settings</h1>
 
-            <div className="mt-4 flex flex-col lg:flex-row lg:space-x-12">
-                <aside className="w-full lg:w-48">
-                    <nav
-                        className="flex rounded-xl bg-muted p-1 lg:flex-col lg:space-y-1 lg:bg-transparent lg:p-0"
-                        aria-label="Settings"
-                    >
-                        {sidebarNavItems.map((item, index) => (
-                            <Link
-                                key={`${toUrl(item.href)}-${index}`}
-                                href={item.href}
-                                className={cn(
-                                    'flex h-9 flex-1 items-center justify-center rounded-lg px-3 text-sm font-medium transition-all active:scale-95 lg:flex-none lg:justify-start',
-                                    isCurrentOrParentUrl(item.href)
-                                        ? 'bg-background text-foreground shadow-sm lg:bg-muted lg:shadow-none'
-                                        : 'text-muted-foreground lg:hover:bg-muted/60',
-                                )}
-                            >
-                                {item.title}
-                            </Link>
-                        ))}
-                    </nav>
-                </aside>
+            <nav className="flex flex-wrap gap-2" aria-label="Settings">
+                {sidebarNavItems.map((item) => {
+                    const active = isCurrentOrParentUrl(item.href);
 
-                <div className="mt-5 flex-1 md:max-w-2xl lg:mt-0 lg:max-w-3xl">
-                    <section className="w-full max-w-none space-y-8 md:max-w-2xl lg:max-w-3xl">
-                        {children}
-                    </section>
-                </div>
-            </div>
+                    return (
+                        <Link
+                            key={item.title}
+                            href={item.href}
+                            aria-current={active ? 'page' : undefined}
+                            className={cn(
+                                'flex min-h-9 items-center gap-1.5 rounded-full px-4 text-sm font-semibold active:scale-95',
+                                active
+                                    ? 'bg-foreground text-background'
+                                    : 'border border-border bg-card',
+                            )}
+                        >
+                            {item.icon && <item.icon className="size-4" />}
+                            {item.title}
+                        </Link>
+                    );
+                })}
+            </nav>
+
+            <div className="flex flex-col gap-6">{children}</div>
         </div>
     );
 }

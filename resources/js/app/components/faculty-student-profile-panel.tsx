@@ -1,4 +1,5 @@
 import { Mail, MapPin, MessageCircle, Phone } from 'lucide-react';
+import { useState } from 'react';
 import { cn } from '@/lib/utils';
 import type { CvBilingualEntry, CvProfile } from '@app/types/cv';
 import { BRAND_NAME_TM } from '@shared/lib/brand';
@@ -333,6 +334,13 @@ function LanguagesKnownBars({ rows }: { rows: LanguageRow[] }) {
 }
 
 export default function FacultyStudentProfilePanel({ cv }: Props) {
+    const [showFullBackground, setShowFullBackground] = useState(false);
+    const latest = <T extends { start_date: string | null }>(items: T[]) =>
+        [...items].sort((a, b) =>
+            (b.start_date ?? '').localeCompare(a.start_date ?? ''),
+        )[0];
+    const role = latest(cv.vitae.experiences);
+    const study = latest(cv.vitae.qualifications);
     const title =
         [cv.first_name, cv.last_name].filter(Boolean).join(' ') || cv.name;
     const photoUrl = cv.full_body_photo_url || cv.passport_photo_url;
@@ -395,55 +403,73 @@ export default function FacultyStudentProfilePanel({ cv }: Props) {
 
     return (
         <>
-            <div className="flex flex-col gap-4 lg:hidden">
-                <div className="relative aspect-[4/5] overflow-hidden rounded-3xl bg-brand-cool/10 shadow-lg shadow-black/10">
-                    {photoUrl ? (
-                        <img
-                            src={photoUrl}
-                            alt={`${title} photo`}
-                            className="size-full object-cover object-top"
-                        />
-                    ) : (
-                        <div className="flex size-full items-center justify-center text-sm text-muted-foreground">
-                            No photo uploaded
-                        </div>
-                    )}
-                    <div className="absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-black/85 via-black/40 to-transparent" />
-                    <div className="absolute inset-x-0 bottom-0 flex flex-col gap-1.5 p-5 text-white">
-                        {tag && (
-                            <span className="w-fit rounded-full bg-white/20 px-3 py-1 text-xs font-semibold backdrop-blur-md">
-                                {tag}
-                            </span>
+            <div className="flex flex-col gap-7 lg:hidden">
+                <div className="flex gap-4">
+                    <div className="aspect-[3/4] w-2/5 shrink-0 overflow-hidden rounded-2xl bg-card">
+                        {photoUrl ? (
+                            <img
+                                src={photoUrl}
+                                alt={`${title} photo`}
+                                className="size-full object-cover object-top"
+                            />
+                        ) : (
+                            <div className="flex size-full items-center justify-center p-2 text-center text-xs text-muted-foreground">
+                                No photo uploaded
+                            </div>
                         )}
-                        <h2 className="text-2xl leading-tight font-bold">
-                            {title}
-                        </h2>
+                    </div>
+                    <div className="flex min-w-0 flex-1 flex-col justify-center gap-2">
+                        {tag && (
+                            <p className="text-2xl leading-tight font-bold text-primary">
+                                {tag}
+                            </p>
+                        )}
                         {cv.headline && (
-                            <p className="line-clamp-2 text-sm text-white/80">
+                            <p className="line-clamp-4 text-sm font-medium">
                                 {cv.headline}
                             </p>
                         )}
-                        {(age || cv.current_address) && (
-                            <p className="flex items-center gap-1.5 text-xs text-white/70">
+                        {age && (
+                            <p className="text-sm text-muted-foreground">
                                 {age}
-                                {age && cv.current_address && ' · '}
-                                {cv.current_address && (
-                                    <>
-                                        <MapPin className="size-3 shrink-0" />
-                                        <span className="truncate">
-                                            {cv.current_address}
-                                        </span>
-                                    </>
-                                )}
+                            </p>
+                        )}
+                        {cv.current_address && (
+                            <p className="flex gap-1 text-sm text-muted-foreground">
+                                <MapPin className="mt-0.5 size-3.5 shrink-0" />
+                                <span className="line-clamp-2">
+                                    {cv.current_address}
+                                </span>
                             </p>
                         )}
                     </div>
                 </div>
 
-                <div className="grid grid-cols-3 gap-3">
+                <div className="grid grid-cols-3 gap-2">
                     {actions.map(({ label, Icon, href }) => {
+                        const circle = cn(
+                            'flex size-14 items-center justify-center rounded-full transition-transform group-active:scale-90',
+                            !href && 'bg-muted text-muted-foreground',
+                            href &&
+                                label === 'WhatsApp' &&
+                                'bg-emerald-700 text-white',
+                            href &&
+                                label === 'Call' &&
+                                'bg-slate-700 text-white',
+                            href &&
+                                label === 'Email' &&
+                                'bg-brand-cool-dark text-white',
+                        );
+                        const body = (
+                            <>
+                                <span className={circle}>
+                                    <Icon className="size-6" />
+                                </span>
+                                {label}
+                            </>
+                        );
                         const className =
-                            'flex flex-col items-center gap-1.5 rounded-2xl border border-border bg-card py-3 text-xs font-medium transition-transform active:scale-95';
+                            'group flex flex-col items-center gap-1.5 text-xs font-semibold';
 
                         return href ? (
                             <a
@@ -455,52 +481,132 @@ export default function FacultyStudentProfilePanel({ cv }: Props) {
                                 rel="noreferrer"
                                 className={className}
                             >
-                                <span className="flex size-10 items-center justify-center rounded-full bg-brand-cool/15 text-brand-cool">
-                                    <Icon className="size-5" />
-                                </span>
-                                {label}
+                                {body}
                             </a>
                         ) : (
                             <span
                                 key={label}
                                 aria-disabled
-                                className={`${className} opacity-40`}
+                                title="Not on file"
+                                className={`${className} text-muted-foreground`}
                             >
-                                <span className="flex size-10 items-center justify-center rounded-full bg-muted text-muted-foreground">
-                                    <Icon className="size-5" />
-                                </span>
-                                {label}
+                                {body}
                             </span>
                         );
                     })}
                 </div>
 
-                <section className="rounded-3xl border border-border bg-card p-4">
-                    <h3 className="text-sm font-semibold tracking-wide text-muted-foreground uppercase">
-                        Background
-                    </h3>
-                    {backgroundParts.length > 0 ? (
-                        <div className="mt-3 space-y-3 text-sm leading-relaxed text-foreground/90">
-                            {backgroundParts.map((part) => (
-                                <p key={part.slice(0, 48)}>{part}</p>
+                {languageRows.length > 0 && (
+                    <section
+                        aria-label="Languages"
+                        className="rounded-3xl bg-brand-cool-dark p-5 text-white"
+                    >
+                        <h2 className="text-xl font-bold">Languages</h2>
+                        <ul className="mt-3 divide-y-2 divide-dashed divide-white/25">
+                            {languageRows.map((row) => (
+                                <li
+                                    key={row.language}
+                                    className="py-3 last:pb-0"
+                                >
+                                    <p className="flex justify-between gap-3">
+                                        <span className="font-bold">
+                                            {row.language}
+                                        </span>
+                                        <span className="text-right text-sm">
+                                            {row.levelLabel}
+                                        </span>
+                                    </p>
+                                    <div
+                                        aria-hidden
+                                        className="mt-2 grid grid-cols-4 gap-1"
+                                    >
+                                        {LANGUAGE_SCALE.map((level, index) => (
+                                            <span
+                                                key={level}
+                                                className={cn(
+                                                    'h-2 rounded-full',
+                                                    index <=
+                                                        LANGUAGE_SCALE.findIndex(
+                                                            (step) =>
+                                                                step ===
+                                                                row.level,
+                                                        )
+                                                        ? 'bg-white'
+                                                        : 'bg-white/25',
+                                                )}
+                                            />
+                                        ))}
+                                    </div>
+                                </li>
                             ))}
-                        </div>
+                        </ul>
+                    </section>
+                )}
+
+                {(role || study) && (
+                    <dl className="flex flex-col gap-4">
+                        {role && (
+                            <div>
+                                <dt className="text-xs text-muted-foreground">
+                                    Latest role
+                                </dt>
+                                <dd className="text-lg leading-snug font-bold">
+                                    {role.designation ?? 'Position'}
+                                </dd>
+                                <dd className="text-sm">{role.organization}</dd>
+                            </div>
+                        )}
+                        {study && (
+                            <div>
+                                <dt className="text-xs text-muted-foreground">
+                                    Latest qualification
+                                </dt>
+                                <dd className="text-lg leading-snug font-bold">
+                                    {study.title ?? 'Qualification'}
+                                </dd>
+                                <dd className="text-sm">
+                                    {study.college ?? study.university}
+                                </dd>
+                            </div>
+                        )}
+                    </dl>
+                )}
+
+                <section className="flex flex-col gap-2">
+                    <h2 className="text-xl font-bold tracking-tight">About</h2>
+                    {backgroundParts.length > 0 ? (
+                        <>
+                            <div
+                                className={cn(
+                                    'space-y-2 text-base leading-relaxed',
+                                    !showFullBackground && 'line-clamp-4',
+                                )}
+                            >
+                                {backgroundParts.map((part) => (
+                                    <p key={part.slice(0, 48)}>{part}</p>
+                                ))}
+                            </div>
+                            {/* ponytail: length guess for "longer than four lines"; measure the element if it misfires */}
+                            {backgroundParts.join('').length > 160 && (
+                                <button
+                                    type="button"
+                                    aria-expanded={showFullBackground}
+                                    onClick={() =>
+                                        setShowFullBackground((open) => !open)
+                                    }
+                                    className="min-h-11 w-fit text-sm font-semibold text-brand-cool"
+                                >
+                                    {showFullBackground
+                                        ? 'Show less'
+                                        : 'Read more'}
+                                </button>
+                            )}
+                        </>
                     ) : (
-                        <p className="mt-3 text-sm text-muted-foreground">
+                        <p className="text-sm text-muted-foreground">
                             No background details submitted yet.
                         </p>
                     )}
-                </section>
-
-                <section className="rounded-3xl border border-border bg-card p-4">
-                    <LanguagesKnownBars rows={languageRows} />
-                </section>
-
-                <section className="rounded-3xl border border-border bg-card p-4">
-                    <VitaeHighlightSection
-                        title="Education"
-                        items={education}
-                    />
                 </section>
             </div>
 

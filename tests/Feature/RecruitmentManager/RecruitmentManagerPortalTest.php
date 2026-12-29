@@ -145,6 +145,20 @@ class RecruitmentManagerPortalTest extends TestCase
         $this->assertNotNull($plain);
     }
 
+    public function test_candidate_tab_counts_match_the_lists_they_open(): void
+    {
+        StudentProfile::factory()->forPlacement()->create(['placement_status' => PlacementStatus::Hired]);
+        StudentProfile::factory()->forPlacement()->create(['placement_status' => PlacementStatus::Open]);
+        StudentProfile::factory()->create(['registration_purpose' => RegistrationPurpose::Training, 'placement_requested_at' => now()]);
+
+        $this->actingAs($this->manager)->get(route('recruitment-manager.candidates.index'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('counts', ['all' => 3, 'requested' => 1, 'seekers' => 2, 'training' => 1, 'open' => 1, 'placed' => 1]));
+
+        $this->get(route('recruitment-manager.candidates.index', ['purpose' => 'training_and_placement', 'status' => 'open']))
+            ->assertInertia(fn (Assert $page) => $page->has('profiles.data', 1));
+    }
+
     public function test_candidates_requested_filter_accepts_the_booleans_the_browser_sends(): void
     {
         $requested = StudentProfile::factory()->create(['placement_requested_at' => now()]);
@@ -184,6 +198,16 @@ class RecruitmentManagerPortalTest extends TestCase
                 ->has('entries.0.requirements', 2));
 
         $this->get(route('recruitment-manager.projects.show', RecruiterProject::factory()->create(['finalized_at' => null])))->assertNotFound();
+    }
+
+    public function test_project_list_reports_where_each_student_stands(): void
+    {
+        $this->projectWithFiles(sent: true);
+        $this->projectWithFiles();
+
+        $this->actingAs($this->manager)->get(route('recruitment-manager.projects.index'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('projects', fn ($projects): bool => collect($projects)->pluck('statuses')->flatten()->sort()->values()->all() === ['awaiting', 'sent']));
     }
 
     public function test_manager_uploads_files_sends_to_recruiter_and_answers_rejections(): void

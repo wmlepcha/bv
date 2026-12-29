@@ -1,5 +1,5 @@
 import { Link, useForm } from '@inertiajs/react';
-import { ArrowLeft, ChevronDown, Download } from 'lucide-react';
+import { ArrowLeft, ChevronDown, ChevronLeft, Download } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
@@ -312,28 +312,32 @@ function FullStudent({
                         <div className="flex min-w-0 flex-wrap items-center gap-3 sm:gap-4">
                             <Link
                                 href={studentsIndex()}
-                                className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl border border-border text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                                className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl border border-border text-muted-foreground transition-colors hover:bg-muted hover:text-foreground max-sm:-ml-1 max-sm:w-auto max-sm:border-0 max-sm:text-brand-cool max-sm:active:opacity-50"
                                 aria-label="Back to students"
                             >
-                                <ArrowLeft className="size-4" />
+                                <ArrowLeft className="size-4 max-sm:hidden" />
+                                <ChevronLeft className="size-6 sm:hidden" />
+                                <span className="text-base sm:hidden">
+                                    Students
+                                </span>
                             </Link>
 
-                            <div className="flex min-w-0 items-center gap-3 max-sm:max-w-[calc(100%-9.5rem)]">
-                                <Avatar className="size-12 shrink-0 rounded-2xl border border-border">
+                            <div className="flex min-w-0 items-center gap-3 max-sm:w-full">
+                                <Avatar className="size-12 shrink-0 rounded-2xl border border-border max-sm:size-16 max-sm:rounded-full">
                                     {cv.passport_photo_url && (
                                         <AvatarImage
                                             src={cv.passport_photo_url}
                                             alt={title}
-                                            className="rounded-2xl object-cover"
+                                            className="rounded-2xl object-cover max-sm:rounded-full"
                                         />
                                     )}
-                                    <AvatarFallback className="rounded-2xl text-sm font-semibold">
+                                    <AvatarFallback className="rounded-2xl text-sm font-semibold max-sm:rounded-full">
                                         {initialsFromName(title)}
                                     </AvatarFallback>
                                 </Avatar>
 
                                 <div className="min-w-0">
-                                    <h1 className="truncate text-xl font-semibold tracking-tight sm:text-2xl">
+                                    <h1 className="text-2xl leading-tight font-bold tracking-tight break-words sm:truncate sm:font-semibold">
                                         {title}
                                     </h1>
                                     <p className="mt-0.5 truncate text-sm text-muted-foreground">
@@ -345,7 +349,7 @@ function FullStudent({
                             </div>
 
                             <nav
-                                className="flex w-full gap-1 overflow-x-auto border-b border-border pb-px sm:ml-2 sm:w-auto sm:border-b-0 sm:pb-0"
+                                className="flex w-full [scrollbar-width:none] gap-2 overflow-x-auto sm:ml-2 sm:w-auto sm:gap-1 [&::-webkit-scrollbar]:hidden"
                                 aria-label="Student sections"
                             >
                                 {TABS.filter(
@@ -365,10 +369,10 @@ function FullStudent({
                                             });
                                         }}
                                         className={cn(
-                                            'shrink-0 border-b-2 px-3 py-2 text-sm font-medium transition-colors sm:rounded-lg sm:border-b-0 sm:px-3.5',
+                                            'shrink-0 rounded-full px-4 py-2 text-sm font-medium transition-colors active:scale-95 sm:rounded-lg sm:px-3.5',
                                             activeTab === tab.id
-                                                ? 'border-primary text-foreground sm:bg-primary sm:text-primary-foreground'
-                                                : 'border-transparent text-muted-foreground hover:text-foreground sm:hover:bg-muted',
+                                                ? 'bg-primary text-primary-foreground'
+                                                : 'text-muted-foreground hover:text-foreground max-sm:bg-muted sm:hover:bg-muted',
                                         )}
                                     >
                                         {tab.label}

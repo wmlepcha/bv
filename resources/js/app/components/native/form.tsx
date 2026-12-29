@@ -59,12 +59,8 @@ export function FormGroup({
 }) {
     return (
         <section className={cn('flex flex-col gap-1.5', className)}>
-            {title && (
-                <h2 className="px-4 text-xs font-medium tracking-wide text-muted-foreground uppercase">
-                    {title}
-                </h2>
-            )}
-            <div className="divide-y divide-border/70 overflow-hidden rounded-2xl border border-border bg-card/70 shadow-sm">
+            {title && <h2 className="px-4 text-sm font-bold">{title}</h2>}
+            <div className="divide-y divide-border/70 overflow-hidden rounded-3xl border border-border bg-card">
                 {children}
             </div>
             {footer && (

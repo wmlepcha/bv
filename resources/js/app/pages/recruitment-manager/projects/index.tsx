@@ -277,7 +277,7 @@ function ProjectCard({ project }: { project: Project }) {
 export default function ProjectsIndex({ projects }: { projects: Project[] }) {
     const groups = [
         {
-            title: 'Your turn',
+            title: 'Needs your action',
             empty: 'Nothing waiting on you.',
             items: projects.filter(yourTurn),
         },
@@ -320,7 +320,7 @@ export default function ProjectsIndex({ projects }: { projects: Project[] }) {
                                 )}
                             >
                                 <header>
-                                    <h2 className="flex items-baseline gap-2 text-base font-bold max-md:text-3xl max-md:tracking-tight">
+                                    <h2 className="flex items-baseline gap-2 text-base font-bold max-md:text-xl max-md:tracking-tight">
                                         {group.title}
                                         <span className="text-muted-foreground tabular-nums max-md:hidden">
                                             {group.items.length}

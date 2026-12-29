@@ -162,50 +162,50 @@ export default function CandidatesIndex({
                             className="h-11 rounded-full bg-card pl-10"
                         />
                     </form>
-                </div>
 
-                <div
-                    role="group"
-                    aria-label="Show"
-                    className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap"
-                >
-                    {TABS.map((tab) => {
-                        const active =
-                            filters.purpose === tab.purpose &&
-                            filters.status === tab.status &&
-                            filters.requested === tab.requested;
+                    <div
+                        role="group"
+                        aria-label="Show"
+                        className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap"
+                    >
+                        {TABS.map((tab) => {
+                            const active =
+                                filters.purpose === tab.purpose &&
+                                filters.status === tab.status &&
+                                filters.requested === tab.requested;
 
-                        return (
-                            <button
-                                key={tab.key}
-                                type="button"
-                                aria-pressed={active}
-                                onClick={() =>
-                                    filter({
-                                        purpose: tab.purpose,
-                                        status: tab.status,
-                                        requested: tab.requested,
-                                    })
-                                }
-                                className={cn(
-                                    'flex min-h-9 items-center gap-1.5 rounded-full px-4 text-sm font-semibold transition-transform active:scale-95 max-sm:flex-col-reverse max-sm:justify-center max-sm:gap-0 max-sm:rounded-2xl max-sm:px-1 max-sm:py-2 max-sm:text-xs',
-                                    active
-                                        ? 'bg-foreground text-background'
-                                        : 'border border-border bg-card',
-                                )}
-                            >
-                                {tab.label}
-                                <span
+                            return (
+                                <button
+                                    key={tab.key}
+                                    type="button"
+                                    aria-pressed={active}
+                                    onClick={() =>
+                                        filter({
+                                            purpose: tab.purpose,
+                                            status: tab.status,
+                                            requested: tab.requested,
+                                        })
+                                    }
                                     className={cn(
-                                        'tabular-nums max-sm:text-xl max-sm:leading-6 max-sm:font-bold',
-                                        !active && 'text-muted-foreground',
+                                        'flex min-h-9 items-center gap-1.5 rounded-full px-4 text-sm font-semibold transition-transform active:scale-95 max-sm:flex-col-reverse max-sm:justify-center max-sm:gap-0 max-sm:rounded-2xl max-sm:px-1 max-sm:py-2 max-sm:text-xs',
+                                        active
+                                            ? 'bg-foreground text-background'
+                                            : 'border border-border bg-card',
                                     )}
                                 >
-                                    {counts[tab.key]}
-                                </span>
-                            </button>
-                        );
-                    })}
+                                    {tab.label}
+                                    <span
+                                        className={cn(
+                                            'tabular-nums max-sm:text-xl max-sm:leading-6 max-sm:font-bold',
+                                            !active && 'text-muted-foreground',
+                                        )}
+                                    >
+                                        {counts[tab.key]}
+                                    </span>
+                                </button>
+                            );
+                        })}
+                    </div>
                 </div>
 
                 {profiles.data.length === 0 ? (

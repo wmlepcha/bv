@@ -58,9 +58,26 @@ export function MobileTopBar({
                     </Link>
                 )}
                 {title ? (
-                    <h2 className="min-w-0 flex-1 truncate text-[17px] font-semibold tracking-tight">
-                        {title}
-                    </h2>
+                    <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                        {/* The bv mark keeps the brand in the bar once the title takes the logo's place. */}
+                        {!backTarget && (
+                            <Link
+                                href={dashboard()}
+                                prefetch
+                                className="shrink-0 border-r border-border pr-2.5"
+                                aria-label="Home"
+                            >
+                                <img
+                                    src="/favicon-196x196.png"
+                                    alt=""
+                                    className="size-8"
+                                />
+                            </Link>
+                        )}
+                        <h2 className="min-w-0 truncate text-[17px] font-semibold tracking-tight">
+                            {title}
+                        </h2>
+                    </div>
                 ) : backTarget ? (
                     <span className="flex-1" />
                 ) : locked ? (

@@ -1,5 +1,6 @@
 import { Link, usePage } from '@inertiajs/react';
 import {
+    ChevronRight,
     Mail,
     MessageCircle,
     Pencil,
@@ -32,10 +33,15 @@ type Recruiter = {
     }[];
 };
 
+/** Projects shown on a phone before "Show all". */
+const PREVIEW = 3;
+
 function ProjectList({ projects }: { projects: Recruiter['projects'] }) {
+    const [expanded, setExpanded] = useState(false);
+
     return (
-        <ul className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] gap-2">
-            {projects.map((project) => {
+        <ul className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] gap-2 max-md:-mx-4 max-md:-mb-4 max-md:gap-0">
+            {projects.map((project, index) => {
                 const body = (
                     <>
                         <span className="min-w-0 flex-1">
@@ -63,10 +69,15 @@ function ProjectList({ projects }: { projects: Recruiter['projects'] }) {
                     </>
                 );
                 const row =
-                    'flex h-full items-center gap-2 rounded-2xl bg-muted/60 px-3 py-2';
+                    'flex h-full min-h-14 items-center gap-2 px-3 py-2 md:rounded-2xl md:bg-muted/60 max-md:border-t max-md:border-border max-md:px-4';
 
                 return (
-                    <li key={project.id}>
+                    <li
+                        key={project.id}
+                        className={cn(
+                            !expanded && index >= PREVIEW && 'max-md:hidden',
+                        )}
+                    >
                         {project.finalized ? (
                             <Link
                                 href={projectShow(project.id)}
@@ -76,19 +87,36 @@ function ProjectList({ projects }: { projects: Recruiter['projects'] }) {
                                 )}
                             >
                                 {body}
+                                <ChevronRight className="size-5 shrink-0 text-muted-foreground md:hidden" />
                             </Link>
                         ) : (
-                            <div className={row}>{body}</div>
+                            <div className={cn(row, 'max-md:pr-11')}>
+                                {body}
+                            </div>
                         )}
                     </li>
                 );
             })}
+            {projects.length > PREVIEW && (
+                <li className="md:hidden">
+                    <button
+                        type="button"
+                        aria-expanded={expanded}
+                        onClick={() => setExpanded(!expanded)}
+                        className="flex min-h-12 w-full items-center justify-center border-t border-border text-sm font-semibold text-primary active:bg-muted/60"
+                    >
+                        {expanded
+                            ? 'Show less'
+                            : `Show all ${projects.length} projects`}
+                    </button>
+                </li>
+            )}
         </ul>
     );
 }
 
 const CONTACT =
-    'flex h-9 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold active:scale-95';
+    'flex h-9 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold active:scale-95 max-md:size-10 max-md:justify-center max-md:px-0';
 
 function RecruiterCard({ recruiter }: { recruiter: Recruiter }) {
     const digits = recruiter.whatsapp_number?.replace(/\D/g, '');
@@ -98,14 +126,17 @@ function RecruiterCard({ recruiter }: { recruiter: Recruiter }) {
     return (
         <li
             className={cn(
-                'flex flex-col gap-3 rounded-3xl border border-border bg-card p-4',
+                'flex min-w-0 flex-col gap-3 rounded-3xl border border-border bg-card p-4',
+                // On phones, those without projects join into one inset list.
+                !busy &&
+                    'max-md:rounded-none max-md:border-0 max-md:border-b max-md:p-3 max-md:last:border-b-0',
                 // Many projects take the whole row; one or two share it and stretch, leaving no gap.
                 recruiter.projects.length > 2
                     ? 'basis-full'
                     : busy && 'grow basis-[min(100%,24rem)]',
             )}
         >
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex items-center gap-3 md:flex-wrap">
                 <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-brand-cool-dark text-sm font-bold text-white">
                     {recruiter.name
                         .split(' ')
@@ -123,7 +154,7 @@ function RecruiterCard({ recruiter }: { recruiter: Recruiter }) {
                 </div>
                 <div
                     className={cn(
-                        'order-1 flex w-full gap-2',
+                        'flex shrink-0 gap-2 md:order-1 md:w-full',
                         busy && 'md:order-none md:w-auto',
                     )}
                 >
@@ -138,7 +169,7 @@ function RecruiterCard({ recruiter }: { recruiter: Recruiter }) {
                             )}
                         >
                             <MessageCircle className="size-4" />
-                            WhatsApp
+                            <span className="max-md:sr-only">WhatsApp</span>
                         </a>
                     )}
                     <a
@@ -149,7 +180,7 @@ function RecruiterCard({ recruiter }: { recruiter: Recruiter }) {
                         )}
                     >
                         <Mail className="size-4" />
-                        Email
+                        <span className="max-md:sr-only">Email</span>
                     </a>
                 </div>
                 <Link
@@ -183,7 +214,7 @@ export default function RecruitersIndex({
         // Recruiters with projects come first.
         { key: 'all', label: 'All', list: [...busy, ...idle] },
         { key: 'busy', label: 'With projects', list: busy },
-        { key: 'idle', label: 'No projects yet', list: idle },
+        { key: 'idle', label: 'No projects', list: idle },
     ];
     const term = search.trim().toLowerCase();
     const shown = (tabs.find((t) => t.key === tab) ?? tabs[0]).list.filter(
@@ -194,7 +225,7 @@ export default function RecruitersIndex({
         <>
             <PrivateSeoHead title="Recruiters" />
             <div className="flex w-full flex-col gap-4 p-2 sm:px-4">
-                <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center justify-between gap-3 max-md:hidden">
                     <h1 className="text-2xl font-bold tracking-tight">
                         Recruiters
                     </h1>
@@ -205,6 +236,8 @@ export default function RecruitersIndex({
                         </Link>
                     </Button>
                 </div>
+                {/* The phone top bar shows this title. */}
+                <h1 className="sr-only md:hidden">Recruiters</h1>
 
                 {flash?.success && (
                     <p
@@ -222,47 +255,53 @@ export default function RecruitersIndex({
                     </div>
                 ) : (
                     <>
-                        <div className="relative">
-                            <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
-                            <Input
-                                type="search"
-                                aria-label="Search name or email"
-                                value={search}
-                                onChange={(e) => setSearch(e.target.value)}
-                                placeholder="Search name or email"
-                                className="h-11 rounded-full bg-card pl-10"
-                            />
-                        </div>
-                        <div
-                            role="group"
-                            aria-label="Show"
-                            className="flex flex-wrap gap-2"
-                        >
-                            {tabs.map((t) => (
-                                <button
-                                    key={t.key}
-                                    type="button"
-                                    aria-pressed={tab === t.key}
-                                    onClick={() => setTab(t.key)}
-                                    className={cn(
-                                        'flex min-h-9 items-center gap-1.5 rounded-full px-4 text-sm font-semibold active:scale-95',
-                                        tab === t.key
-                                            ? 'bg-foreground text-background'
-                                            : 'border border-border bg-card',
-                                    )}
+                        <div className="sticky top-[var(--app-top-h,0px)] z-20 -mx-2 flex flex-col gap-2 bg-background px-2 py-2 sm:-mx-4 sm:px-4">
+                            <div className="flex gap-2">
+                                <div className="relative flex-1">
+                                    <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
+                                    <Input
+                                        type="search"
+                                        aria-label="Search name or email"
+                                        value={search}
+                                        onChange={(e) =>
+                                            setSearch(e.target.value)
+                                        }
+                                        placeholder="Search name or email"
+                                        className="h-11 rounded-full bg-card pl-10"
+                                    />
+                                </div>
+                                <Link
+                                    href={create()}
+                                    aria-label="Add recruiter"
+                                    className="flex size-11 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground active:scale-95 md:hidden"
                                 >
-                                    {t.label}
-                                    <span
+                                    <Plus className="size-5" />
+                                </Link>
+                            </div>
+                            <div
+                                role="group"
+                                aria-label="Show"
+                                className="flex rounded-xl bg-muted-foreground/15 p-1 md:max-w-md"
+                            >
+                                {tabs.map((t) => (
+                                    <button
+                                        key={t.key}
+                                        type="button"
+                                        aria-pressed={tab === t.key}
+                                        onClick={() => setTab(t.key)}
                                         className={cn(
-                                            'tabular-nums',
-                                            tab !== t.key &&
-                                                'text-muted-foreground',
+                                            'flex min-h-9 flex-auto items-center justify-center gap-1.5 rounded-lg px-2 text-[13px] font-semibold whitespace-nowrap max-[360px]:gap-1 max-[360px]:px-1 max-[360px]:text-[11px]',
+                                            tab === t.key &&
+                                                'bg-card shadow-sm',
                                         )}
                                     >
-                                        {t.list.length}
-                                    </span>
-                                </button>
-                            ))}
+                                        {t.label}
+                                        <span className="text-muted-foreground tabular-nums">
+                                            {t.list.length}
+                                        </span>
+                                    </button>
+                                ))}
+                            </div>
                         </div>
 
                         {shown.length === 0 ? (
@@ -285,7 +324,15 @@ export default function RecruitersIndex({
                                             ))}
                                     </ul>
                                 )}
-                                <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,19rem),1fr))] gap-3">
+                                {tab === 'all' &&
+                                    shown.some(
+                                        (r) => r.projects.length === 0,
+                                    ) && (
+                                        <h2 className="-mb-2 px-4 text-sm font-semibold text-muted-foreground md:hidden">
+                                            No projects yet
+                                        </h2>
+                                    )}
+                                <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,19rem),1fr))] gap-3 empty:hidden max-md:gap-0 max-md:overflow-hidden max-md:rounded-3xl max-md:border max-md:border-border">
                                     {shown
                                         .filter((r) => r.projects.length === 0)
                                         .map((recruiter) => (

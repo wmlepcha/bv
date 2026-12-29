@@ -11,6 +11,7 @@ use App\Services\ProjectPipelineService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia as Assert;
+use PhpOffice\PhpSpreadsheet\IOFactory;
 use Tests\TestCase;
 
 class PipelineSummaryTest extends TestCase
@@ -80,7 +81,7 @@ class PipelineSummaryTest extends TestCase
                 ->where('summary.stuck.0.days', 20));
     }
 
-    public function test_csv_export_follows_the_list_filters(): void
+    public function test_excel_export_follows_the_list_filters(): void
     {
         $manager = User::factory()->projectManager()->create();
         $project = RecruiterProject::factory()->create(['finalized_at' => now()]);
@@ -91,12 +92,19 @@ class PipelineSummaryTest extends TestCase
         $body = $this->actingAs($manager)
             ->get('https://'.config('mis.domain').'/pipeline/export?stage=interview_scheduled')
             ->assertOk()
-            ->assertHeader('content-type', 'text/csv; charset=UTF-8')
+            ->assertHeader('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
             ->streamedContent();
 
-        $this->assertCount(2, array_filter(explode("\n", $body)));
-        $this->assertStringContainsString('2026-10-01', $body);
-        $this->assertStringNotContainsString('@', $body);
+        $path = tempnam(sys_get_temp_dir(), 'pipeline');
+        file_put_contents($path, $body);
+        $sheet = IOFactory::load($path)->getActiveSheet();
+        unlink($path);
+
+        $this->assertSame(2, $sheet->getHighestDataRow());
+        $this->assertSame('B2', $sheet->getFreezePane());
+        $this->assertSame('Name', $sheet->getCell('A1')->getValue());
+        $this->assertSame('1 Oct 2026', $sheet->getCell('H2')->getFormattedValue());
+        $this->assertStringNotContainsString('@', json_encode($sheet->toArray()));
     }
 
     public function test_recording_a_new_stage_notifies_the_recruiter_and_recruitment_managers_but_not_the_recorder(): void

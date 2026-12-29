@@ -1,5 +1,12 @@
 import { Link, router } from '@inertiajs/react';
-import { ChevronRight, Download, Search } from 'lucide-react';
+import {
+    ChevronRight,
+    ChevronsUpDown,
+    Download,
+    FileSpreadsheet,
+    Search,
+    X,
+} from 'lucide-react';
 import { useState } from 'react';
 import { Input } from '@/components/ui/input';
 import {
@@ -83,6 +90,58 @@ function Track({ stage }: { stage: string | null }) {
     );
 }
 
+/** Phone rows: how far along the seven steps, as a ring. */
+function Ring({ stage }: { stage: string | null }) {
+    const ended = stage === 'rejected' || stage === 'withdrawn';
+    const reached = stage ? STEPS.indexOf(stage) + 1 : 0;
+
+    return (
+        <span className="relative flex size-12 shrink-0 items-center justify-center">
+            <svg
+                aria-hidden
+                viewBox="0 0 36 36"
+                className="absolute inset-0 size-full -rotate-90"
+                fill="none"
+                strokeWidth="3.5"
+            >
+                <circle
+                    cx="18"
+                    cy="18"
+                    r="16"
+                    className={
+                        stage === 'rejected'
+                            ? 'stroke-red-600'
+                            : stage === 'withdrawn'
+                              ? 'stroke-slate-500'
+                              : 'stroke-muted-foreground/20'
+                    }
+                />
+                {reached > 0 && (
+                    <circle
+                        cx="18"
+                        cy="18"
+                        r="16"
+                        pathLength={STEPS.length}
+                        strokeDasharray={`${reached} ${STEPS.length}`}
+                        className={
+                            reached >= 6
+                                ? 'stroke-emerald-600'
+                                : 'stroke-brand-cool-dark'
+                        }
+                    />
+                )}
+            </svg>
+            {ended ? (
+                <X aria-hidden className="size-5 text-muted-foreground" />
+            ) : (
+                <span className="text-xs font-bold tabular-nums">
+                    {reached}/{STEPS.length}
+                </span>
+            )}
+        </span>
+    );
+}
+
 export function StageBadge({
     stage,
     label,
@@ -126,6 +185,7 @@ function Pick({
                 className={cn('h-10 w-full rounded-xl text-sm', className)}
             >
                 <SelectValue placeholder={title} />
+                <ChevronsUpDown className="size-4 md:hidden" />
             </SelectTrigger>
             <SelectContent>
                 <SelectItem value={ALL}>{allLabel}</SelectItem>
@@ -190,85 +250,113 @@ export default function PipelineIndex({
         <>
             <PrivateSeoHead title="Candidate pipeline" />
             <div className="flex w-full max-w-5xl flex-col gap-4 p-2 sm:px-4">
-                <div className="flex items-center justify-between gap-3">
-                    <h1 className="text-2xl font-bold tracking-tight">
-                        Pipeline
-                    </h1>
+                <div className="flex items-center justify-between gap-3 max-md:flex-col max-md:items-stretch">
+                    <div className="min-w-0">
+                        <h1 className="text-2xl font-bold tracking-tight max-md:sr-only">
+                            Pipeline
+                        </h1>
+                        <p className="text-sm text-muted-foreground">
+                            Approved candidates and how far each one is from
+                            joining.
+                        </p>
+                    </div>
                     <a
                         href={`${urls.export}${exportQuery ? `?${exportQuery}` : ''}`}
-                        className="flex h-9 items-center gap-1.5 rounded-full border border-border bg-card px-4 text-sm font-semibold active:scale-95"
+                        className="flex shrink-0 items-center gap-3 rounded-2xl border border-border bg-card p-2.5 pr-4 active:scale-[0.98]"
                     >
-                        <Download className="size-4" />
-                        CSV
+                        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-emerald-700 text-white">
+                            <FileSpreadsheet className="size-5" />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                            <span className="block text-sm font-bold">
+                                Download Excel report
+                            </span>
+                            <span className="block text-xs text-muted-foreground">
+                                {pagination.total}{' '}
+                                {pagination.total === 1
+                                    ? 'candidate'
+                                    : 'candidates'}{' '}
+                                with all stage dates
+                            </span>
+                        </span>
+                        <Download className="size-5 shrink-0 text-muted-foreground" />
                     </a>
                 </div>
 
-                <div className="flex flex-col gap-2 sm:flex-row">
-                    <form
-                        className="relative flex-1"
-                        onSubmit={(event) => {
-                            event.preventDefault();
-                            filter({ search });
-                        }}
-                    >
-                        <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
-                        <Input
-                            type="search"
-                            aria-label="Search name or candidate ID"
-                            value={search}
-                            onChange={(event) => setSearch(event.target.value)}
-                            placeholder="Search name or candidate ID"
-                            className="h-11 rounded-full bg-card pl-10"
+                <div className="sticky top-[var(--app-top-h,0px)] z-20 -mx-2 flex flex-col gap-2 bg-background px-2 py-2 sm:-mx-4 sm:px-4">
+                    <div className="flex flex-col gap-2 md:flex-row">
+                        <form
+                            className="relative flex-1"
+                            onSubmit={(event) => {
+                                event.preventDefault();
+                                filter({ search });
+                            }}
+                        >
+                            <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
+                            <Input
+                                type="search"
+                                aria-label="Search name or candidate ID"
+                                value={search}
+                                onChange={(event) =>
+                                    setSearch(event.target.value)
+                                }
+                                placeholder="Name or candidate ID"
+                                className="h-11 rounded-full bg-card pl-10"
+                            />
+                        </form>
+                        <Pick
+                            title="Project"
+                            allLabel="All projects"
+                            options={projects.map((project) => ({
+                                value: String(project.id),
+                                label: project.name,
+                            }))}
+                            value={
+                                filters.project ? String(filters.project) : ''
+                            }
+                            onChange={(project) =>
+                                filter({
+                                    project: project === '' ? null : project,
+                                })
+                            }
+                            className="h-11! rounded-full bg-card px-4 max-md:order-first max-md:h-8! max-md:w-fit max-md:gap-1 max-md:border-0 max-md:bg-transparent max-md:px-0 max-md:text-base max-md:font-medium max-md:shadow-none md:w-60 max-md:[&>svg:last-child]:hidden"
                         />
-                    </form>
-                    <Pick
-                        title="Project"
-                        allLabel="All projects"
-                        options={projects.map((project) => ({
-                            value: String(project.id),
-                            label: project.name,
-                        }))}
-                        value={filters.project ? String(filters.project) : ''}
-                        onChange={(project) =>
-                            filter({ project: project === '' ? null : project })
-                        }
-                        className="h-11! rounded-full bg-card px-4 sm:w-60"
-                    />
-                </div>
+                    </div>
 
-                <div
-                    role="group"
-                    aria-label="Stage"
-                    className="flex [scrollbar-width:none] gap-2 overflow-x-auto lg:flex-wrap [&::-webkit-scrollbar]:hidden"
-                >
-                    {tabs.map((tab) => {
-                        const active = filters.stage === tab.value;
+                    <div
+                        role="group"
+                        aria-label="Stage"
+                        className="flex [scrollbar-width:none] gap-2 overflow-x-auto lg:flex-wrap [&::-webkit-scrollbar]:hidden"
+                    >
+                        {tabs.map((tab) => {
+                            const active = filters.stage === tab.value;
 
-                        return (
-                            <button
-                                key={tab.value}
-                                type="button"
-                                aria-pressed={active}
-                                onClick={() => filter({ stage: tab.value })}
-                                className={cn(
-                                    'flex min-h-9 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-semibold whitespace-nowrap active:scale-95',
-                                    active
-                                        ? 'bg-foreground text-background'
-                                        : 'border border-border bg-card',
-                                )}
-                            >
-                                {tab.label}
-                                <span
+                            return (
+                                <button
+                                    key={tab.value}
+                                    type="button"
+                                    aria-pressed={active}
+                                    onClick={() => filter({ stage: tab.value })}
                                     className={cn(
-                                        'tabular-nums',
-                                        !active && 'text-muted-foreground',
+                                        'flex min-h-9 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-semibold whitespace-nowrap active:scale-95',
+                                        active
+                                            ? 'bg-foreground text-background'
+                                            : 'border border-border bg-card',
                                     )}
                                 >
-                                    {tab.count}
-                                </span>
-                            </button>
-                        );
-                    })}
+                                    {tab.label}
+                                    <span
+                                        className={cn(
+                                            'tabular-nums',
+                                            !active && 'text-muted-foreground',
+                                        )}
+                                    >
+                                        {tab.count}
+                                    </span>
+                                </button>
+                            );
+                        })}
+                    </div>
                 </div>
 
                 {rows.length === 0 ? (
@@ -277,12 +365,53 @@ export default function PipelineIndex({
                         or name.
                     </p>
                 ) : (
-                    <ul className="divide-y divide-border overflow-hidden rounded-3xl border border-border bg-card">
+                    <ul className="overflow-hidden rounded-3xl border border-border bg-card md:divide-y md:divide-border">
                         {rows.map((row) => (
-                            <li key={row.id}>
+                            <li key={row.id} className="group/row">
                                 <Link
                                     href={open(row)}
-                                    className="group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 p-4 transition-colors active:bg-muted/60 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_15rem_auto] md:hover:bg-muted/40"
+                                    className="flex items-center gap-3 pl-4 active:bg-muted/60 md:hidden"
+                                >
+                                    <Ring stage={row.stage} />
+                                    <span className="flex min-w-0 flex-1 items-center gap-2 border-b border-border py-3 pr-3 group-last/row:border-b-0">
+                                        <span className="min-w-0 flex-1">
+                                            <span className="block text-base leading-snug font-bold break-words capitalize">
+                                                {row.name}
+                                            </span>
+                                            <span className="flex flex-wrap items-baseline justify-between gap-x-2">
+                                                <span
+                                                    className={cn(
+                                                        'text-sm font-semibold',
+                                                        row.stage === 'rejected'
+                                                            ? 'text-destructive'
+                                                            : row.stage ===
+                                                                'withdrawn'
+                                                              ? 'text-muted-foreground'
+                                                              : 'text-brand-cool-dark dark:text-brand-cool-light',
+                                                    )}
+                                                >
+                                                    {row.stage_label}
+                                                </span>
+                                                <span className="shrink-0 text-xs text-muted-foreground">
+                                                    {row.student_number ??
+                                                        'No ID'}
+                                                </span>
+                                            </span>
+                                            <span className="mt-1.5 block text-sm break-words capitalize">
+                                                {row.project}
+                                            </span>
+                                            <span className="block text-xs break-words text-muted-foreground">
+                                                {[row.country, row.recruiter]
+                                                    .filter(Boolean)
+                                                    .join(', ')}
+                                            </span>
+                                        </span>
+                                        <ChevronRight className="size-5 shrink-0" />
+                                    </span>
+                                </Link>
+                                <Link
+                                    href={open(row)}
+                                    className="group hidden grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 p-4 transition-colors active:bg-muted/60 md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_15rem_auto] md:hover:bg-muted/40"
                                 >
                                     <span className="min-w-0">
                                         <span className="block truncate text-base font-bold capitalize group-hover:underline">

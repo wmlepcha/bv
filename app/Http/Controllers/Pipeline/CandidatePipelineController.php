@@ -8,6 +8,7 @@ use App\Http\Requests\Pipeline\RecordStageRequest;
 use App\Models\RecruiterProjectCandidate;
 use App\Models\User;
 use App\Services\ProjectPipelineService;
+use App\Services\SpreadsheetExportService;
 use App\Support\PipelinePresenter;
 use DomainException;
 use Illuminate\Http\RedirectResponse;
@@ -30,18 +31,21 @@ class CandidatePipelineController extends Controller
         ]);
     }
 
-    public function export(Request $request, PipelinePresenter $presenter): StreamedResponse
+    public function export(Request $request, PipelinePresenter $presenter, SpreadsheetExportService $spreadsheets): StreamedResponse
     {
-        return response()->streamDownload(function () use ($request, $presenter): void {
-            $out = fopen('php://output', 'w');
-            fwrite($out, "\xEF\xBB\xBF");
+        $green = ['D7F2E3', '05603A'];
 
-            foreach ($presenter->exportRows($request) as $row) {
-                fputcsv($out, $row);
-            }
-
-            fclose($out);
-        }, 'pipeline-'.now()->toDateString().'.csv', ['Content-Type' => 'text/csv']);
+        return $spreadsheets->download(
+            'pipeline-'.now()->toDateString().'.xlsx',
+            'Pipeline',
+            $presenter->exportRows($request),
+            [
+                PipelineStage::Joined->label() => $green,
+                PipelineStage::VisaGranted->label() => $green,
+                PipelineStage::Rejected->label() => ['FDE2E2', '9B1C1C'],
+                PipelineStage::Withdrawn->label() => ['E5E7EB', '374151'],
+            ],
+        );
     }
 
     public function show(Request $request, RecruiterProjectCandidate $candidate, PipelinePresenter $presenter): Response

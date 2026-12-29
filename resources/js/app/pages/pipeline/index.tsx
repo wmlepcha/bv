@@ -1,5 +1,7 @@
 import { Link, router } from '@inertiajs/react';
 import {
+    Check,
+    ChevronDown,
     ChevronRight,
     ChevronsUpDown,
     Download,
@@ -29,6 +31,9 @@ type Row = {
     stage: string | null;
     stage_label: string;
     approved_on: string | null;
+    dates: Record<string, string>;
+    days: number | null;
+    note: string | null;
 };
 
 type Props = {
@@ -37,7 +42,12 @@ type Props = {
         total: number;
         links: { url: string | null; label: string; active: boolean }[];
     };
-    filters: { search: string; project: number | null; stage: string };
+    filters: {
+        search: string;
+        project: number | null;
+        stage: string;
+        reached: string;
+    };
     projects: { id: number; name: string }[];
     stages: { value: string; label: string }[];
     counts: Record<string, number>;
@@ -64,29 +74,195 @@ const STEPS = [
     'joined',
 ];
 
-function Track({ stage }: { stage: string | null }) {
-    if (stage === 'rejected' || stage === 'withdrawn') {
+const SHORT = [
+    'Scheduled',
+    'Interviewed',
+    'Selected',
+    'Contract',
+    'Visa applied',
+    'Visa granted',
+    'Joined',
+];
+
+/** What each step is called while it is still ahead, in step order. */
+const AHEAD = [
+    'schedule the interview',
+    'interview',
+    'selection',
+    'contract',
+    'visa application',
+    'visa approval',
+    'joining',
+];
+
+const day = (value: string) =>
+    new Date(value).toLocaleDateString('en-GB', {
+        day: 'numeric',
+        month: 'short',
+    });
+
+const ended = (stage: string | null) =>
+    stage === 'rejected' || stage === 'withdrawn';
+
+/** What happens next, in plain words. */
+function nextStep(stage: string | null): string {
+    if (ended(stage)) {
+        return 'No further steps';
+    }
+
+    const next = AHEAD[stage ? STEPS.indexOf(stage) + 1 : 0];
+
+    return next ? `Next: ${next}` : 'Journey complete';
+}
+
+/** How long since anything moved; overdue after a fortnight, as on the dashboard. */
+function Waiting({ row }: { row: Row }) {
+    if (row.days === null || ended(row.stage) || row.stage === 'joined') {
         return null;
     }
 
-    const reached = stage ? STEPS.indexOf(stage) + 1 : 0;
+    return (
+        <span
+            className={cn(
+                'inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold tabular-nums',
+                row.days > 14
+                    ? 'bg-amber-500/20 text-amber-900 dark:text-amber-200'
+                    : 'bg-muted text-muted-foreground',
+            )}
+        >
+            {row.days === 0
+                ? 'Updated today'
+                : `${row.days} ${row.days === 1 ? 'day' : 'days'} without change`}
+        </span>
+    );
+}
+
+/** The seven steps, each with the date it happened. */
+function Timeline({ row }: { row: Row }) {
+    const reached = row.stage ? STEPS.indexOf(row.stage) + 1 : 0;
+    const done = reached >= 6 ? 'bg-emerald-600' : 'bg-brand-cool-dark';
 
     return (
-        <span aria-hidden className="flex gap-1">
-            {STEPS.map((step, index) => (
-                <span
-                    key={step}
+        <span className="grid grid-cols-7 gap-1.5">
+            {STEPS.map((step, index) => {
+                const date = row.dates[step];
+                const passed = index < reached || Boolean(date);
+
+                return (
+                    <span key={step} className="min-w-0">
+                        <span
+                            className={cn(
+                                'block h-1.5 rounded-full',
+                                !passed
+                                    ? 'bg-muted-foreground/20'
+                                    : ended(row.stage)
+                                      ? 'bg-slate-500'
+                                      : done,
+                            )}
+                        />
+                        <span
+                            className={cn(
+                                'mt-1.5 block text-[11px] leading-tight',
+                                passed
+                                    ? 'font-semibold'
+                                    : 'text-muted-foreground',
+                            )}
+                        >
+                            {SHORT[index]}
+                        </span>
+                        <span className="block text-[11px] text-muted-foreground tabular-nums">
+                            {date ? day(date) : ''}
+                        </span>
+                    </span>
+                );
+            })}
+        </span>
+    );
+}
+
+/** Phones: the same seven steps as a list that opens under the row. */
+function Journey({ row }: { row: Row }) {
+    const [open, setOpen] = useState(false);
+    const reached = row.stage ? STEPS.indexOf(row.stage) + 1 : 0;
+
+    return (
+        <div className="pr-3 pl-[4.75rem] md:hidden">
+            <button
+                type="button"
+                aria-expanded={open}
+                onClick={() => setOpen(!open)}
+                className="flex min-h-11 w-full items-center gap-1 text-sm font-semibold text-primary"
+            >
+                {open ? 'Hide timeline' : 'Show timeline'}
+                <span className="sr-only"> for {row.name}</span>
+                <ChevronDown
                     className={cn(
-                        'h-1.5 flex-1 rounded-full',
-                        index >= reached
-                            ? 'bg-muted-foreground/20'
-                            : reached >= 6
-                              ? 'bg-emerald-600'
-                              : 'bg-brand-cool-dark',
+                        'size-4 transition-transform',
+                        open && 'rotate-180',
                     )}
                 />
-            ))}
-        </span>
+            </button>
+
+            {open && (
+                <div className="pb-3">
+                    <ol>
+                        {STEPS.map((step, index) => {
+                            const date = row.dates[step];
+                            const passed = index < reached || Boolean(date);
+
+                            return (
+                                <li
+                                    key={step}
+                                    className="group/step flex gap-3"
+                                >
+                                    <span
+                                        aria-hidden
+                                        className="flex flex-col items-center"
+                                    >
+                                        <span
+                                            className={cn(
+                                                'flex size-5 shrink-0 items-center justify-center rounded-full text-white',
+                                                !passed
+                                                    ? 'border-2 border-muted-foreground/30'
+                                                    : ended(row.stage)
+                                                      ? 'bg-slate-500'
+                                                      : reached >= 6
+                                                        ? 'bg-emerald-600'
+                                                        : 'bg-brand-cool-dark',
+                                            )}
+                                        >
+                                            {passed && (
+                                                <Check className="size-3" />
+                                            )}
+                                        </span>
+                                        <span className="min-h-2 w-0.5 flex-1 bg-muted-foreground/20 group-last/step:hidden" />
+                                    </span>
+                                    <span className="flex min-w-0 flex-1 items-start justify-between gap-2 pb-2.5 text-sm leading-5">
+                                        <span
+                                            className={cn(
+                                                passed
+                                                    ? 'font-semibold'
+                                                    : 'text-muted-foreground',
+                                            )}
+                                        >
+                                            {SHORT[index]}
+                                        </span>
+                                        <span className="shrink-0 text-muted-foreground tabular-nums">
+                                            {date ? day(date) : ''}
+                                        </span>
+                                    </span>
+                                </li>
+                            );
+                        })}
+                    </ol>
+                    <p className="text-xs text-muted-foreground">
+                        {row.approved_on &&
+                            `Approved ${day(row.approved_on)}. `}
+                        {row.note && `Note: ${row.note}`}
+                    </p>
+                </div>
+            )}
+        </div>
     );
 }
 
@@ -225,6 +401,8 @@ export default function PipelineIndex({
         ),
     ).toString();
 
+    const reached = stages.find((stage) => stage.value === filters.reached);
+
     // Stages nobody is in are left out, except the one being viewed.
     const tabs = [
         {
@@ -329,14 +507,20 @@ export default function PipelineIndex({
                         className="flex [scrollbar-width:none] gap-2 overflow-x-auto lg:flex-wrap [&::-webkit-scrollbar]:hidden"
                     >
                         {tabs.map((tab) => {
-                            const active = filters.stage === tab.value;
+                            const active =
+                                !reached && filters.stage === tab.value;
 
                             return (
                                 <button
                                     key={tab.value}
                                     type="button"
                                     aria-pressed={active}
-                                    onClick={() => filter({ stage: tab.value })}
+                                    onClick={() =>
+                                        filter({
+                                            stage: tab.value,
+                                            reached: null,
+                                        })
+                                    }
                                     className={cn(
                                         'flex min-h-9 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-semibold whitespace-nowrap active:scale-95',
                                         active
@@ -359,6 +543,25 @@ export default function PipelineIndex({
                     </div>
                 </div>
 
+                {reached && (
+                    <div className="flex items-center gap-3 rounded-2xl bg-brand-cool-dark px-4 py-3 text-white">
+                        <p className="min-w-0 flex-1 text-sm">
+                            <span className="block font-bold">
+                                {reached.label}: {pagination.total}
+                            </span>
+                            Everyone who reached this step, wherever they are
+                            now.
+                        </p>
+                        <button
+                            type="button"
+                            onClick={() => filter({ reached: null })}
+                            className="flex min-h-10 shrink-0 items-center rounded-full bg-white px-4 text-sm font-semibold text-brand-cool-dark active:scale-95"
+                        >
+                            Show all
+                        </button>
+                    </div>
+                )}
+
                 {rows.length === 0 ? (
                     <p className="rounded-3xl border border-dashed border-border p-10 text-center text-sm text-muted-foreground">
                         No approved candidates match. Try another stage, project
@@ -367,13 +570,16 @@ export default function PipelineIndex({
                 ) : (
                     <ul className="overflow-hidden rounded-3xl border border-border bg-card md:divide-y md:divide-border">
                         {rows.map((row) => (
-                            <li key={row.id} className="group/row">
+                            <li
+                                key={row.id}
+                                className="border-border max-md:border-b max-md:last:border-b-0"
+                            >
                                 <Link
                                     href={open(row)}
                                     className="flex items-center gap-3 pl-4 active:bg-muted/60 md:hidden"
                                 >
                                     <Ring stage={row.stage} />
-                                    <span className="flex min-w-0 flex-1 items-center gap-2 border-b border-border py-3 pr-3 group-last/row:border-b-0">
+                                    <span className="flex min-w-0 flex-1 items-center gap-2 pt-3 pr-3">
                                         <span className="min-w-0 flex-1">
                                             <span className="block text-base leading-snug font-bold break-words capitalize">
                                                 {row.name}
@@ -405,43 +611,70 @@ export default function PipelineIndex({
                                                     .filter(Boolean)
                                                     .join(', ')}
                                             </span>
+                                            <span className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+                                                <span className="font-medium">
+                                                    {nextStep(row.stage)}
+                                                </span>
+                                                <Waiting row={row} />
+                                            </span>
                                         </span>
                                         <ChevronRight className="size-5 shrink-0" />
                                     </span>
                                 </Link>
+                                <Journey row={row} />
                                 <Link
                                     href={open(row)}
-                                    className="group hidden grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 p-4 transition-colors active:bg-muted/60 md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_15rem_auto] md:hover:bg-muted/40"
+                                    className="group hidden flex-col gap-3 p-4 transition-colors active:bg-muted/60 md:flex md:hover:bg-muted/40"
                                 >
-                                    <span className="min-w-0">
-                                        <span className="block truncate text-base font-bold capitalize group-hover:underline">
-                                            {row.name}
+                                    <span className="flex items-center gap-3">
+                                        <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-brand-cool-dark text-sm font-bold text-white">
+                                            {row.name
+                                                .split(' ')
+                                                .slice(0, 2)
+                                                .map((word) =>
+                                                    word[0]?.toUpperCase(),
+                                                )
+                                                .join('')}
                                         </span>
-                                        <span className="block truncate text-xs text-muted-foreground">
-                                            {row.student_number ?? 'No ID'}
+                                        <span className="min-w-0 flex-1">
+                                            <span className="block truncate text-base font-bold capitalize group-hover:underline">
+                                                {row.name}
+                                            </span>
+                                            <span className="block truncate text-xs text-muted-foreground">
+                                                {row.student_number ?? 'No ID'}
+                                                {row.approved_on &&
+                                                    `, approved ${day(row.approved_on)}`}
+                                            </span>
                                         </span>
-                                    </span>
-                                    <ChevronRight className="size-5 text-muted-foreground md:order-last" />
-                                    <span className="col-span-2 min-w-0 md:col-span-1">
-                                        <span className="block truncate text-sm capitalize">
-                                            {row.project}
+                                        <span className="min-w-0 flex-1">
+                                            <span className="block truncate text-sm font-medium capitalize">
+                                                {row.project}
+                                            </span>
+                                            <span className="block truncate text-xs text-muted-foreground">
+                                                {[row.country, row.recruiter]
+                                                    .filter(Boolean)
+                                                    .join(' · ')}
+                                            </span>
                                         </span>
-                                        <span className="block truncate text-xs text-muted-foreground">
-                                            {[row.country, row.recruiter]
-                                                .filter(Boolean)
-                                                .join(' · ')}
-                                        </span>
-                                    </span>
-                                    <span className="col-span-2 flex flex-col items-start gap-1.5 md:col-span-1 md:items-stretch">
-                                        <span>
+                                        <span className="flex shrink-0 flex-col items-end gap-1">
                                             <StageBadge
                                                 stage={row.stage}
                                                 label={row.stage_label}
                                             />
+                                            <Waiting row={row} />
                                         </span>
-                                        <span className="w-full">
-                                            <Track stage={row.stage} />
+                                        <ChevronRight className="size-5 shrink-0 text-muted-foreground" />
+                                    </span>
+                                    <Timeline row={row} />
+                                    <span className="flex gap-2 text-xs">
+                                        <span className="shrink-0 font-semibold">
+                                            {nextStep(row.stage)}
                                         </span>
+                                        {row.note && (
+                                            <span className="truncate text-muted-foreground">
+                                                Note: {row.note}
+                                            </span>
+                                        )}
                                     </span>
                                 </Link>
                             </li>

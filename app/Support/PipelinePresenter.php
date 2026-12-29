@@ -30,11 +30,16 @@ class PipelinePresenter
     }
 
     /**
-     * @return array{0: string, 1: int|null, 2: string}
+     * @return array{0: string, 1: int|null, 2: string, 3: string}
      */
     private function filters(Request $request): array
     {
-        return [trim((string) $request->query('search', '')), $request->integer('project') ?: null, (string) $request->query('stage', '')];
+        return [
+            trim((string) $request->query('search', '')),
+            $request->integer('project') ?: null,
+            (string) $request->query('stage', ''),
+            PipelineStage::tryFrom((string) $request->query('reached', ''))->value ?? '',
+        ];
     }
 
     /**
@@ -42,8 +47,8 @@ class PipelinePresenter
      */
     private function filtered(Request $request, bool $byStage = true): Builder
     {
-        [$search, $projectId, $stage] = $this->filters($request);
-        $stage = $byStage ? $stage : '';
+        [$search, $projectId, $stage, $reached] = $this->filters($request);
+        [$stage, $reached] = $byStage ? [$stage, $reached] : ['', ''];
 
         return $this->eligible()
             ->when($search !== '', fn (Builder $query) => $query->whereHas('studentProfile.user', fn (Builder $user) => $user
@@ -51,7 +56,9 @@ class PipelinePresenter
                 ->orWhere('student_number', 'like', '%'.$search.'%')))
             ->when($projectId !== null, fn (Builder $query) => $query->where('recruiter_project_id', $projectId))
             ->when($stage === 'none', fn (Builder $query) => $query->whereNull('pipeline_stage'))
-            ->when(PipelineStage::tryFrom($stage) !== null, fn (Builder $query) => $query->where('pipeline_stage', $stage));
+            ->when(PipelineStage::tryFrom($stage) !== null, fn (Builder $query) => $query->where('pipeline_stage', $stage))
+            // Everyone who ever got to a step, as the dashboard cards count it, wherever they are now.
+            ->when($reached !== '', fn (Builder $query) => $query->whereHas('stages', fn (Builder $stages) => $stages->where('stage', $reached)));
     }
 
     /**
@@ -116,19 +123,19 @@ class PipelinePresenter
      */
     public function index(Request $request): array
     {
-        [$search, $projectId, $stage] = $this->filters($request);
+        [$search, $projectId, $stage, $reached] = $this->filters($request);
 
         $paginator = $this->filtered($request)
-            ->with(['project:id,name,country,user_id', 'project.owner:id,name', 'studentProfile.user:id,name,student_number'])
+            ->with(['project:id,name,country,user_id', 'project.owner:id,name', 'studentProfile.user:id,name,student_number', 'stages'])
             ->orderByDesc('approved_at')
             ->orderByDesc('id')
             ->paginate(self::PER_PAGE)
             ->withQueryString();
 
         return [
-            'rows' => $paginator->getCollection()->map(fn (RecruiterProjectCandidate $candidate): array => $this->row($candidate))->values(),
+            'rows' => $paginator->getCollection()->map(fn (RecruiterProjectCandidate $candidate): array => [...$this->row($candidate), ...$this->progress($candidate)])->values(),
             'pagination' => $this->pagination($paginator),
-            'filters' => ['search' => $search, 'project' => $projectId, 'stage' => $stage],
+            'filters' => ['search' => $search, 'project' => $projectId, 'stage' => $stage, 'reached' => $reached],
             'projects' => RecruiterProject::query()->whereNotNull('finalized_at')->orderBy('name')->get(['id', 'name'])
                 ->map(fn (RecruiterProject $project): array => ['id' => $project->id, 'name' => $project->name])->values(),
             'stages' => PipelineStage::options(),
@@ -274,6 +281,24 @@ class PipelinePresenter
             'stage' => $candidate->pipeline_stage?->value,
             'stage_label' => $candidate->pipeline_stage?->label() ?? 'Shortlisted',
             'approved_on' => $candidate->approved_at?->toDateString(),
+        ];
+    }
+
+    /**
+     * When each step happened, how long since the last one, and the note left on the current step.
+     *
+     * @return array{dates: array<string, string>, days: int|null, note: string|null}
+     */
+    private function progress(RecruiterProjectCandidate $candidate): array
+    {
+        $dates = $candidate->stages->mapWithKeys(fn (ProjectCandidateStage $entry): array => [$entry->stage->value => $entry->occurred_on->toDateString()])->all();
+        $since = $dates !== [] ? max($dates) : $candidate->approved_at?->toDateString();
+        $current = $candidate->stages->first(fn (ProjectCandidateStage $entry): bool => $entry->stage === $candidate->pipeline_stage);
+
+        return [
+            'dates' => $dates,
+            'days' => $since ? (int) now()->startOfDay()->diffInDays($since, true) : null,
+            'note' => $current?->notes ?: $current?->outcome,
         ];
     }
 

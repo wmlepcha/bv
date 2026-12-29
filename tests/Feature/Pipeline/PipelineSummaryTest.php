@@ -58,6 +58,28 @@ class PipelineSummaryTest extends TestCase
                 ->has('summary.projects', 1));
     }
 
+    public function test_reached_filter_lists_everyone_who_got_to_a_step_even_after_moving_on(): void
+    {
+        $manager = User::factory()->projectManager()->create();
+        $project = RecruiterProject::factory()->create(['finalized_at' => now()]);
+        $movedOn = RecruiterProjectCandidate::factory()->for($project, 'project')->approved()->create();
+        $service = new ProjectPipelineService;
+        $service->record($movedOn, PipelineStage::InterviewScheduled, '2026-10-01', $manager);
+        $service->record($movedOn, PipelineStage::InterviewDone, '2026-10-02', $manager);
+        RecruiterProjectCandidate::factory()->for($project, 'project')->approved()->create();
+
+        $this->actingAs($manager)
+            ->get('https://'.config('mis.domain').'/pipeline?reached=interview_scheduled')
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('filters.reached', 'interview_scheduled')
+                ->has('rows', 1)
+                ->where('rows.0.id', $movedOn->id)
+                ->where('rows.0.dates.interview_done', '2026-10-02')
+                ->where('rows.0.days', (int) now()->startOfDay()->diffInDays('2026-10-02', true))
+                // Tab counts still cover everyone, so leaving the filter is never a surprise.
+                ->where('counts.none', 1));
+    }
+
     public function test_stuck_list_shows_only_candidates_waiting_too_long(): void
     {
         $manager = User::factory()->projectManager()->create();

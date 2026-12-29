@@ -85,13 +85,15 @@ export default function Waiting({
             <div className="flex w-full max-w-5xl flex-col gap-4 p-2 sm:px-4">
                 <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                        <h1 className="text-2xl font-bold tracking-tight">
-                            Waiting for an offer{' '}
-                            <span className="text-muted-foreground tabular-nums">
-                                {total}
-                            </span>
+                        <h1 className="text-2xl font-bold tracking-tight max-md:sr-only">
+                            Waiting for an offer
                         </h1>
                         <p className="text-sm text-muted-foreground">
+                            {total > 0 && (
+                                <strong className="text-foreground tabular-nums">
+                                    {total} waiting.{' '}
+                                </strong>
+                            )}
                             Finished a language level, not yet selected or
                             placed.
                         </p>

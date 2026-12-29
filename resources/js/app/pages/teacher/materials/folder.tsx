@@ -1,10 +1,7 @@
 import { Link, usePage } from '@inertiajs/react';
-import { ChevronLeft, Share2 } from 'lucide-react';
-import { useState } from 'react';
+import { ChevronLeft } from 'lucide-react';
 import { MaterialFileCard } from '@app/components/material-file-card';
 import { MaterialFolderCard } from '@app/components/material-folder-card';
-import { ShareToBatchesModal } from '@app/components/share-to-batches-modal';
-import type { ShareBatchOption } from '@app/components/share-to-batches-modal';
 import { PrivateSeoHead } from '@shared/components/seo-head';
 
 type Props = {
@@ -12,14 +9,12 @@ type Props = {
         id: number;
         name: string;
         parent_id: number | null;
-        shared_batch_ids?: number[];
     };
     breadcrumbs: Array<{ id: number; name: string }>;
     folders: Array<{
         id: number;
         name: string;
         type: string;
-        shared_batch_ids?: number[];
     }>;
     files: Array<{
         id: number;
@@ -31,16 +26,7 @@ type Props = {
         playlist_items?: Array<{ video_id: string; title: string }> | null;
         created_at: string | null;
         type: string;
-        shared_batch_ids?: number[];
     }>;
-    batches: ShareBatchOption[];
-};
-
-type ShareTarget = {
-    type: 'folder' | 'file';
-    id: number;
-    name: string;
-    selected: number[];
 };
 
 export default function TeacherMaterialFolder({
@@ -48,24 +34,15 @@ export default function TeacherMaterialFolder({
     breadcrumbs,
     folders,
     files,
-    batches,
 }: Props) {
     const { flash } = usePage().props as {
         flash?: { success?: string; error?: string };
     };
-    const [shareTarget, setShareTarget] = useState<ShareTarget | null>(null);
 
     const backHref =
         folder.parent_id !== null
             ? `/teacher/materials/folders/${folder.parent_id}`
             : '/teacher/materials';
-
-    const shareActionUrl =
-        shareTarget === null
-            ? null
-            : shareTarget.type === 'folder'
-              ? `/teacher/materials/folders/${shareTarget.id}/share`
-              : `/teacher/materials/files/${shareTarget.id}/share`;
 
     return (
         <>
@@ -85,21 +62,6 @@ export default function TeacherMaterialFolder({
                         <h1 className="text-2xl leading-tight font-semibold tracking-tight">
                             {folder.name}
                         </h1>
-                        <button
-                            type="button"
-                            className="mt-0.5 inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-border bg-card px-3.5 text-sm font-medium active:bg-muted"
-                            onClick={() =>
-                                setShareTarget({
-                                    type: 'folder',
-                                    id: folder.id,
-                                    name: folder.name,
-                                    selected: folder.shared_batch_ids ?? [],
-                                })
-                            }
-                        >
-                            <Share2 className="size-4" />
-                            Share
-                        </button>
                     </div>
                     <p className="mt-1 text-sm text-muted-foreground">
                         {[
@@ -138,16 +100,6 @@ export default function TeacherMaterialFolder({
                                             itemLabel="Folder"
                                             compact
                                             colorIndex={child.id}
-                                            onShare={() =>
-                                                setShareTarget({
-                                                    type: 'folder',
-                                                    id: child.id,
-                                                    name: child.name,
-                                                    selected:
-                                                        child.shared_batch_ids ??
-                                                        [],
-                                                })
-                                            }
                                         />
                                     ))}
                                 </div>
@@ -159,10 +111,6 @@ export default function TeacherMaterialFolder({
                                 <h2 className="px-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
                                     Files &amp; links
                                 </h2>
-                                <p className="px-1 text-xs text-muted-foreground">
-                                    Tap the play or open icon to preview. Use
-                                    the share icon to give your batches access.
-                                </p>
                                 <div className="rounded-2xl border border-border/60 bg-muted/20 p-2 sm:p-3">
                                     {files.map((file) => (
                                         <MaterialFileCard
@@ -185,16 +133,6 @@ export default function TeacherMaterialFolder({
                                                     ? `/teacher/materials/files/${file.id}/download`
                                                     : null
                                             }
-                                            onShare={() =>
-                                                setShareTarget({
-                                                    type: 'file',
-                                                    id: file.id,
-                                                    name: file.name,
-                                                    selected:
-                                                        file.shared_batch_ids ??
-                                                        [],
-                                                })
-                                            }
                                         />
                                     ))}
                                 </div>
@@ -203,15 +141,6 @@ export default function TeacherMaterialFolder({
                     </div>
                 )}
             </div>
-
-            <ShareToBatchesModal
-                open={shareTarget !== null}
-                batches={batches}
-                target={shareTarget}
-                actionUrl={shareActionUrl}
-                onClose={() => setShareTarget(null)}
-                facultyOnly
-            />
         </>
     );
 }

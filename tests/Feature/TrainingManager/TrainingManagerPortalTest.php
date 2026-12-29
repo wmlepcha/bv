@@ -6,6 +6,7 @@ use App\Enums\CourseLanguage;
 use App\Enums\CourseLevel;
 use App\Enums\UserRole;
 use App\Models\Batch;
+use App\Models\BatchEnrollment;
 use App\Models\Center;
 use App\Models\MaterialFile;
 use App\Models\MaterialFolder;
@@ -85,42 +86,39 @@ class TrainingManagerPortalTest extends TestCase
         $this->assertTrue($batch->fresh()->is_active);
     }
 
-    public function test_training_manager_can_manage_library_and_assign_to_trainer(): void
+    public function test_batch_folder_content_reaches_its_trainer_and_students_straight_away(): void
     {
         Storage::fake('local');
 
         $manager = User::factory()->trainingManager()->create();
         $trainer = User::factory()->teacher()->create();
         $otherTrainer = User::factory()->teacher()->create();
+        $batch = Batch::factory()->create(['teacher_id' => $trainer->id, 'is_active' => true]);
+        $student = User::factory()->student()->paid()->create();
+        BatchEnrollment::query()->create(['batch_id' => $batch->id, 'student_id' => $student->id]);
 
+        $this->actingAs($manager)
+            ->post(route('training-manager.library.folders.store'), ['name' => 'A1 Materials', 'batch_ids' => [$batch->id]])
+            ->assertSessionHasNoErrors();
+        $folder = MaterialFolder::query()->where('name', 'A1 Materials')->sole();
+
+        // Added after the batch was picked, two levels down.
         $library = app(MaterialLibraryService::class);
-        $assignments = app(MaterialAssignmentService::class);
-
-        $folder = $library->createFolder($manager, 'A1 Materials');
         $subfolder = $library->createFolder($manager, 'Grammar', $folder->id);
+        $file = $library->uploadFile($manager, $subfolder, UploadedFile::fake()->create('lesson.pdf', 100, 'application/pdf'));
 
-        $file = $library->uploadFile(
-            $manager,
-            $subfolder,
-            UploadedFile::fake()->create('lesson.pdf', 100, 'application/pdf'),
-        );
-
-        $library->renameFile($file, 'Lesson One');
-
-        $this->assertSame('Lesson One', $file->fresh()->display_name);
-
-        $assignments->assignFolder($manager, $folder, [$trainer->id]);
-
+        $assignments = app(MaterialAssignmentService::class);
         $this->assertTrue($assignments->trainerCanAccessFile($trainer, $file->fresh()));
+        $this->assertTrue($assignments->studentCanAccessFile($student->fresh(), $file->fresh()));
         $this->assertFalse($assignments->trainerCanAccessFile($otherTrainer, $file->fresh()));
 
-        $this->actingAs($trainer)
-            ->get(route('teacher.materials.files.download', $file))
-            ->assertOk();
+        // A new trainer takes over the access with the batch.
+        $batch->update(['teacher_id' => $otherTrainer->id]);
+        $this->assertTrue($assignments->trainerCanAccessFile($otherTrainer, $file->fresh()));
+        $this->assertFalse($assignments->trainerCanAccessFile($trainer, $file->fresh()));
 
-        $this->actingAs($otherTrainer)
-            ->get(route('teacher.materials.files.download', $file))
-            ->assertForbidden();
+        $this->actingAs($otherTrainer)->get(route('teacher.materials.files.download', $file))->assertOk();
+        $this->actingAs($trainer)->get(route('teacher.materials.files.download', $file))->assertForbidden();
     }
 
     public function test_non_training_manager_cannot_access_portal_routes(): void
@@ -132,15 +130,13 @@ class TrainingManagerPortalTest extends TestCase
             ->assertForbidden();
     }
 
-    public function test_folder_assignment_lists_on_teacher_materials_page(): void
+    public function test_batch_folder_lists_on_teacher_materials_page(): void
     {
         $manager = User::factory()->trainingManager()->create();
         $trainer = User::factory()->teacher()->create();
-        $library = app(MaterialLibraryService::class);
-        $assignments = app(MaterialAssignmentService::class);
-
-        $folder = $library->createFolder($manager, 'Assigned Pack');
-        $assignments->assignFolder($manager, $folder, [$trainer->id]);
+        $batch = Batch::factory()->create(['teacher_id' => $trainer->id, 'is_active' => true]);
+        $folder = app(MaterialLibraryService::class)->createFolder($manager, 'Batch Pack');
+        app(MaterialAssignmentService::class)->shareFolderWithBatches($manager, $folder, [$batch->id]);
 
         $this->actingAs($trainer)
             ->get(route('teacher.materials.index'))
@@ -148,7 +144,6 @@ class TrainingManagerPortalTest extends TestCase
             ->assertInertia(fn ($page) => $page
                 ->component('app/teacher/materials/index')
                 ->has('materials.folders', 1)
-                ->has('batches')
             );
     }
 
@@ -156,12 +151,12 @@ class TrainingManagerPortalTest extends TestCase
     {
         $manager = User::factory()->trainingManager()->create();
         $trainer = User::factory()->teacher()->create();
+        $batch = Batch::factory()->create(['teacher_id' => $trainer->id, 'is_active' => true]);
         $library = app(MaterialLibraryService::class);
-        $assignments = app(MaterialAssignmentService::class);
 
         $root = $library->createFolder($manager, 'A1 - German');
         $child = $library->createFolder($manager, 'New Students', $root->id);
-        $assignments->assignFolder($manager, $root, [$trainer->id]);
+        app(MaterialAssignmentService::class)->shareFolderWithBatches($manager, $root, [$batch->id]);
 
         $this->actingAs($trainer)
             ->get(route('teacher.materials.folders.show', $child))
@@ -171,104 +166,6 @@ class TrainingManagerPortalTest extends TestCase
                 ->has('breadcrumbs', 2)
                 ->where('breadcrumbs.0.name', 'A1 - German')
                 ->where('breadcrumbs.1.name', 'New Students')
-            );
-    }
-
-    public function test_teacher_can_share_material_with_their_batches_only(): void
-    {
-        $manager = User::factory()->trainingManager()->create();
-        $trainer = User::factory()->teacher()->create();
-        $otherTrainer = User::factory()->teacher()->create();
-        $center = Center::factory()->create();
-
-        $ownBatch = Batch::factory()->create([
-            'center_id' => $center->id,
-            'teacher_id' => $trainer->id,
-            'name' => 'My Morning Batch',
-        ]);
-        $otherBatch = Batch::factory()->create([
-            'center_id' => $center->id,
-            'teacher_id' => $otherTrainer->id,
-            'name' => 'Other Batch',
-        ]);
-
-        $library = app(MaterialLibraryService::class);
-        $assignments = app(MaterialAssignmentService::class);
-        $folder = $library->createFolder($manager, 'Share Pack');
-        $assignments->assignFolder($manager, $folder, [$trainer->id]);
-
-        $this->actingAs($trainer)
-            ->post(route('teacher.materials.folders.share', $folder), [
-                'batch_ids' => [$ownBatch->id],
-            ])
-            ->assertRedirect();
-
-        $this->assertDatabaseHas('material_batch_assignments', [
-            'assignable_type' => MaterialFolder::class,
-            'assignable_id' => $folder->id,
-            'batch_id' => $ownBatch->id,
-            'assigned_by' => $trainer->id,
-        ]);
-
-        $this->actingAs($trainer)
-            ->post(route('teacher.materials.folders.share', $folder), [
-                'batch_ids' => [$otherBatch->id],
-            ])
-            ->assertSessionHasErrors('batch_ids');
-    }
-
-    public function test_teacher_share_modal_only_lists_batches_assigned_to_them(): void
-    {
-        $manager = User::factory()->trainingManager()->create();
-        $trainer = User::factory()->teacher()->create();
-        $otherTrainer = User::factory()->teacher()->create();
-        $center = Center::factory()->create();
-
-        Batch::factory()->create([
-            'center_id' => $center->id,
-            'teacher_id' => $otherTrainer->id,
-            'name' => 'Not Mine',
-            'is_active' => true,
-        ]);
-
-        $ownBatch = Batch::factory()->create([
-            'center_id' => $center->id,
-            'teacher_id' => $trainer->id,
-            'name' => 'Mine',
-            'is_active' => true,
-        ]);
-
-        Batch::factory()->create([
-            'center_id' => $center->id,
-            'teacher_id' => $trainer->id,
-            'name' => 'Inactive Mine',
-            'is_active' => false,
-        ]);
-
-        $library = app(MaterialLibraryService::class);
-        $assignments = app(MaterialAssignmentService::class);
-        $folder = $library->createFolder($manager, 'Share Pack');
-        $assignments->assignFolder($manager, $folder, [$trainer->id]);
-
-        $this->actingAs($trainer)
-            ->get(route('teacher.materials.index'))
-            ->assertOk()
-            ->assertInertia(fn ($page) => $page
-                ->component('app/teacher/materials/index')
-                ->has('batches', 1)
-                ->where('batches.0.id', $ownBatch->id)
-                ->where('batches.0.name', 'Mine')
-            );
-
-        $unassignedTrainer = User::factory()->teacher()->create();
-        $assignments->assignFolder($manager, $folder, [$trainer->id, $unassignedTrainer->id]);
-
-        $this->actingAs($unassignedTrainer)
-            ->get(route('teacher.materials.index'))
-            ->assertOk()
-            ->assertInertia(fn ($page) => $page
-                ->component('app/teacher/materials/index')
-                ->has('batches', 0)
             );
     }
 
@@ -434,7 +331,8 @@ class TrainingManagerPortalTest extends TestCase
             UploadedFile::fake()->create('lesson.pdf', 100, 'application/pdf'),
         );
 
-        $assignments->assignFile($manager, $file, [$trainer->id]);
+        $batch = Batch::factory()->create(['teacher_id' => $trainer->id, 'is_active' => true]);
+        $assignments->shareFileWithBatches($manager, $file, [$batch->id]);
         $originalPath = $file->path;
 
         Storage::disk('local')->assertExists($originalPath);

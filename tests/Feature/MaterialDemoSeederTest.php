@@ -30,6 +30,6 @@ class MaterialDemoSeederTest extends TestCase
         $this->assertGreaterThan(0, $files);
 
         $this->actingAs($teacher)->get(route('teacher.materials.index'))->assertOk();
-        $this->assertDatabaseHas('material_assignments', ['trainer_id' => $teacher->id]);
+        $this->assertDatabaseHas('material_batch_assignments', ['batch_id' => Batch::query()->value('id')]);
     }
 }

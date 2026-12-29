@@ -2,10 +2,8 @@
 
 namespace App\Http\Controllers\TrainingManager;
 
-use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Materials\ShareMaterialWithBatchesRequest;
-use App\Http\Requests\TrainingManager\AssignMaterialRequest;
 use App\Http\Requests\TrainingManager\RelocateMaterialFileRequest;
 use App\Http\Requests\TrainingManager\RelocateMaterialFolderRequest;
 use App\Http\Requests\TrainingManager\RenameMaterialFileRequest;
@@ -15,10 +13,8 @@ use App\Http\Requests\TrainingManager\StoreMaterialFolderRequest;
 use App\Http\Requests\TrainingManager\StoreMaterialLinkRequest;
 use App\Http\Requests\TrainingManager\StoreMaterialYoutubePlaylistRequest;
 use App\Http\Requests\TrainingManager\StoreMaterialYoutubeRequest;
-use App\Models\MaterialAssignment;
 use App\Models\MaterialFile;
 use App\Models\MaterialFolder;
-use App\Models\User;
 use App\Services\MaterialAssignmentService;
 use App\Services\MaterialLibraryService;
 use App\Services\YoutubePlaylistService;
@@ -48,80 +44,47 @@ class LibraryController extends Controller
             $breadcrumbs = $this->breadcrumbTrail($currentFolder);
         }
 
+        $batches = $this->assignments->shareableBatchesFor($request->user());
+
         $folders = MaterialFolder::query()
             ->where('parent_id', $folderId)
             ->withCount(['children', 'files'])
-            ->with(['assignments.trainer:id,name'])
             ->orderBy('name')
             ->get()
-            ->map(function (MaterialFolder $folder): array {
-                $assignedTrainers = $folder->assignments
-                    ->map(fn (MaterialAssignment $assignment): ?array => $assignment->trainer === null
-                        ? null
-                        : [
-                            'id' => $assignment->trainer->id,
-                            'name' => $assignment->trainer->name,
-                        ])
-                    ->filter()
-                    ->values()
-                    ->all();
-
-                return [
-                    'id' => $folder->id,
-                    'name' => $folder->name,
-                    'children_count' => $folder->children_count,
-                    'files_count' => $folder->files_count,
-                    'assigned_trainers' => $assignedTrainers,
-                    'assigned_trainer_ids' => array_column($assignedTrainers, 'id'),
-                    'shared_batch_ids' => $this->assignments->sharedBatchIds($folder),
-                ];
-            });
+            ->map(fn (MaterialFolder $folder): array => [
+                'id' => $folder->id,
+                'name' => $folder->name,
+                'children_count' => $folder->children_count,
+                'files_count' => $folder->files_count,
+                'shared_batch_ids' => $this->assignments->sharedBatchIds($folder),
+            ]);
 
         $files = MaterialFile::query()
             ->where('folder_id', $folderId)
             ->when($folderId === null, fn ($q) => $q->whereRaw('1 = 0'))
-            ->with(['assignments.trainer:id,name'])
             ->orderBy('display_name')
             ->get()
-            ->map(function (MaterialFile $file): array {
-                $assignedTrainers = $file->assignments
-                    ->map(fn (MaterialAssignment $assignment): ?array => $assignment->trainer === null
-                        ? null
-                        : [
-                            'id' => $assignment->trainer->id,
-                            'name' => $assignment->trainer->name,
-                        ])
-                    ->filter()
-                    ->values()
-                    ->all();
-
-                return [
-                    'id' => $file->id,
-                    'display_name' => $file->display_name,
-                    'extension' => $file->extension,
-                    'kind' => $file->kind ?? MaterialFile::KIND_FILE,
-                    'url' => $file->url,
-                    'embed_url' => $file->embedUrl(),
-                    'playlist_items' => $file->isYoutubePlaylist()
-                        ? ($file->playlist_items ?? [])
-                        : null,
-                    'size' => $file->size,
-                    'created_at' => $file->created_at?->toIso8601String(),
-                    'assigned_trainers' => $assignedTrainers,
-                    'assigned_trainer_ids' => array_column($assignedTrainers, 'id'),
-                    'shared_batch_ids' => $this->assignments->sharedBatchIds($file),
-                ];
-            });
-
-        $trainers = User::query()
-            ->where('role', UserRole::Teacher)
-            ->orderBy('name')
-            ->get(['id', 'name', 'email'])
-            ->map(fn (User $trainer): array => [
-                'id' => $trainer->id,
-                'name' => $trainer->name,
-                'email' => $trainer->email,
+            ->map(fn (MaterialFile $file): array => [
+                'id' => $file->id,
+                'display_name' => $file->display_name,
+                'extension' => $file->extension,
+                'kind' => $file->kind ?? MaterialFile::KIND_FILE,
+                'url' => $file->url,
+                'embed_url' => $file->embedUrl(),
+                'playlist_items' => $file->isYoutubePlaylist()
+                    ? ($file->playlist_items ?? [])
+                    : null,
+                'size' => $file->size,
+                'created_at' => $file->created_at?->toIso8601String(),
+                'shared_batch_ids' => $this->assignments->sharedBatchIds($file),
             ]);
+
+        // Access flows down, so the open folder also has whatever its parents were given.
+        $inherited = [];
+
+        for ($folder = $currentFolder; $folder !== null; $folder = $folder->parent) {
+            array_push($inherited, ...$this->assignments->sharedBatchIds($folder));
+        }
 
         return Inertia::render('app/training-manager/library/index', [
             'currentFolder' => $currentFolder === null ? null : [
@@ -133,8 +96,8 @@ class LibraryController extends Controller
             'folders' => $folders,
             'files' => $files,
             'folderOptions' => $this->library->folderOptionsTree(),
-            'trainers' => $trainers,
-            'batches' => $this->assignments->shareableBatchesFor($request->user()),
+            'batches' => $batches,
+            'inheritedBatchIds' => array_values(array_unique($inherited)),
         ]);
     }
 
@@ -145,6 +108,10 @@ class LibraryController extends Controller
             $request->validated('name'),
             $request->validated('parent_id'),
         );
+
+        if ($request->validated('batch_ids')) {
+            $this->assignments->shareFolderWithBatches($request->user(), $folder, $request->validated('batch_ids'));
+        }
 
         return redirect()
             ->route('training-manager.library.index', [
@@ -161,6 +128,8 @@ class LibraryController extends Controller
             $request->file('file'),
         );
 
+        $this->assignments->announceNewContent($folder);
+
         return redirect()
             ->route('training-manager.library.index', ['folder' => $folder->id])
             ->with('success', 'File uploaded.');
@@ -174,6 +143,8 @@ class LibraryController extends Controller
             $request->validated('url'),
             $request->validated('title'),
         );
+
+        $this->assignments->announceNewContent($folder);
 
         return redirect()
             ->route('training-manager.library.index', ['folder' => $folder->id])
@@ -189,6 +160,8 @@ class LibraryController extends Controller
             $request->validated('title'),
         );
 
+        $this->assignments->announceNewContent($folder);
+
         return redirect()
             ->route('training-manager.library.index', ['folder' => $folder->id])
             ->with('success', 'YouTube playlist added.');
@@ -202,6 +175,8 @@ class LibraryController extends Controller
             $request->validated('url'),
             $request->validated('title'),
         );
+
+        $this->assignments->announceNewContent($folder);
 
         return redirect()
             ->route('training-manager.library.index', ['folder' => $folder->id])
@@ -302,32 +277,6 @@ class LibraryController extends Controller
         return redirect()
             ->route('training-manager.library.index', ['folder' => $folderId])
             ->with('success', 'File deleted.');
-    }
-
-    public function assignFolder(AssignMaterialRequest $request, MaterialFolder $folder): RedirectResponse
-    {
-        $this->assignments->assignFolder(
-            $request->user(),
-            $folder,
-            $request->validated('trainer_ids', []),
-        );
-
-        return redirect()
-            ->route('training-manager.library.index', ['folder' => $folder->parent_id])
-            ->with('success', 'Folder assignments updated.');
-    }
-
-    public function assignFile(AssignMaterialRequest $request, MaterialFile $file): RedirectResponse
-    {
-        $this->assignments->assignFile(
-            $request->user(),
-            $file,
-            $request->validated('trainer_ids', []),
-        );
-
-        return redirect()
-            ->route('training-manager.library.index', ['folder' => $file->folder_id])
-            ->with('success', 'File assignments updated.');
     }
 
     public function shareFolder(

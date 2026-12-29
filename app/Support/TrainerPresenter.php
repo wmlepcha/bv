@@ -8,7 +8,7 @@ use App\Models\Assignment;
 use App\Models\AssignmentSubmission;
 use App\Models\Batch;
 use App\Models\BatchEnrollment;
-use App\Models\MaterialAssignment;
+use App\Models\MaterialBatchAssignment;
 use App\Models\User;
 
 class TrainerPresenter
@@ -83,8 +83,10 @@ class TrainerPresenter
                 ->where('status', AssignmentSubmissionStatus::Graded)
                 ->count();
 
-        $sharedMaterialsCount = MaterialAssignment::query()
-            ->where('trainer_id', $trainer->id)
+        $sharedMaterialsCount = MaterialBatchAssignment::query()
+            ->whereIn('batch_id', $trainer->teachingBatches()->select('id'))
+            ->get(['assignable_type', 'assignable_id'])
+            ->unique(fn (MaterialBatchAssignment $assignment): string => $assignment->assignable_type.':'.$assignment->assignable_id)
             ->count();
 
         $batches = $trainer->teachingBatches()

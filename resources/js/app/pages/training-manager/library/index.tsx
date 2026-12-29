@@ -5,7 +5,6 @@ import {
     Link2,
     MoreVertical,
     Upload,
-    X,
     Youtube,
 } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
@@ -43,17 +42,11 @@ import type { ShareBatchOption } from '@app/components/share-to-batches-modal';
 import InputError from '@shared/components/input-error';
 import { PrivateSeoHead } from '@shared/components/seo-head';
 
-type Trainer = { id: number; name: string; email: string };
-
-type AssignedTrainer = { id: number; name: string };
-
 type FolderRow = {
     id: number;
     name: string;
     children_count: number;
     files_count: number;
-    assigned_trainers: AssignedTrainer[];
-    assigned_trainer_ids: number[];
     shared_batch_ids: number[];
 };
 
@@ -67,8 +60,6 @@ type FileRow = {
     playlist_items?: Array<{ video_id: string; title: string }> | null;
     size: number;
     created_at: string | null;
-    assigned_trainers: AssignedTrainer[];
-    assigned_trainer_ids: number[];
     shared_batch_ids: number[];
 };
 
@@ -97,8 +88,8 @@ type Props = {
     folders: FolderRow[];
     files: FileRow[];
     folderOptions: FolderOption[];
-    trainers: Trainer[];
     batches: ShareBatchOption[];
+    inheritedBatchIds: number[];
 };
 
 export default function LibraryIndex({
@@ -107,18 +98,12 @@ export default function LibraryIndex({
     folders,
     files,
     folderOptions,
-    trainers,
     batches,
+    inheritedBatchIds,
 }: Props) {
     const { flash } = usePage().props as {
         flash?: { success?: string; error?: string };
     };
-    const [assignTarget, setAssignTarget] = useState<{
-        type: 'folder' | 'file';
-        id: number;
-        name: string;
-        selected: number[];
-    } | null>(null);
     const [shareTarget, setShareTarget] = useState<ShareTarget | null>(null);
     const [renameTarget, setRenameTarget] = useState<RenameTarget | null>(null);
     const [relocateTarget, setRelocateTarget] = useState<RelocateTarget | null>(
@@ -126,9 +111,6 @@ export default function LibraryIndex({
     );
     const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
     const [deleting, setDeleting] = useState(false);
-    const [removingTrainerKey, setRemovingTrainerKey] = useState<string | null>(
-        null,
-    );
     const [uploadMode, setUploadMode] = useState<UploadMode>('file');
     const [youtubeMode, setYoutubeMode] = useState<YoutubeMode>('video');
     const [selectedFileName, setSelectedFileName] = useState<string | null>(
@@ -199,35 +181,24 @@ export default function LibraryIndex({
         });
     }
 
-    function removeTrainerAssignment(
-        type: 'folder' | 'file',
-        id: number,
-        trainerId: number,
-        currentTrainers: AssignedTrainer[],
-    ) {
-        const key = `${type}-${id}-${trainerId}`;
+    const names = (ids: number[]) =>
+        batches
+            .filter((batch) => ids.includes(batch.id))
+            .map((batch) => batch.name)
+            .join(', ');
 
-        if (removingTrainerKey !== null) {
-            return;
-        }
+    // Who can see a row: what it was given itself, on top of what flows down from the open folder.
+    function access(ownIds: number[]) {
+        const all = names([...inheritedBatchIds, ...ownIds]);
 
-        const remainingIds = currentTrainers
-            .map((trainer) => trainer.id)
-            .filter((currentId) => currentId !== trainerId);
-
-        const url =
-            type === 'folder'
-                ? `/training-manager/library/folders/${id}/assign`
-                : `/training-manager/library/files/${id}/assign`;
-
-        setRemovingTrainerKey(key);
-        router.post(
-            url,
-            { trainer_ids: remainingIds },
-            {
-                preserveScroll: true,
-                onFinish: () => setRemovingTrainerKey(null),
-            },
+        return all ? (
+            <p className="text-xs break-words text-muted-foreground">
+                Visible to {all}
+            </p>
+        ) : (
+            <p className="text-xs font-medium text-amber-700 dark:text-amber-300">
+                No batch yet
+            </p>
         );
     }
 
@@ -241,8 +212,9 @@ export default function LibraryIndex({
                     </h1>
                     <p className="mt-2 text-sm text-muted-foreground">
                         Create folders, add PDF/Word/Excel/MP3/MP4 files,
-                        YouTube videos, or website links, and assign them to
-                        trainers.
+                        YouTube videos, or website links. Everything in a folder
+                        is available straight away to the trainer and students
+                        of its batches.
                     </p>
                 </div>
 
@@ -297,14 +269,36 @@ export default function LibraryIndex({
                                         name="parent_id"
                                         value={currentFolder?.id ?? ''}
                                     />
-                                    <div className="flex gap-2 lg:flex-col">
+                                    <div className="flex flex-col gap-2">
                                         <Input
                                             id="folder-name"
                                             name="name"
                                             required
                                             placeholder="Folder name"
-                                            className="h-10 min-w-0 flex-1"
+                                            className="h-10"
                                         />
+                                        {!currentFolder &&
+                                            batches.length > 0 && (
+                                                <fieldset className="max-h-48 space-y-1 overflow-y-auto">
+                                                    <legend className="mb-1 text-xs font-medium text-muted-foreground">
+                                                        For which batches?
+                                                    </legend>
+                                                    {batches.map((batch) => (
+                                                        <label
+                                                            key={batch.id}
+                                                            className="flex min-h-8 items-center gap-2 text-sm"
+                                                        >
+                                                            <input
+                                                                type="checkbox"
+                                                                name="batch_ids[]"
+                                                                value={batch.id}
+                                                                className="size-4"
+                                                            />
+                                                            {batch.name}
+                                                        </label>
+                                                    ))}
+                                                </fieldset>
+                                            )}
                                         <Button
                                             type="submit"
                                             className="h-10 shrink-0"
@@ -312,15 +306,11 @@ export default function LibraryIndex({
                                         >
                                             {processing && <Spinner />}
                                             <FolderPlus className="size-4" />
-                                            <span className="lg:hidden">
-                                                Create
-                                            </span>
-                                            <span className="hidden lg:inline">
-                                                Create folder
-                                            </span>
+                                            Create folder
                                         </Button>
                                     </div>
                                     <InputError message={errors.name} />
+                                    <InputError message={errors.batch_ids} />
                                 </>
                             )}
                         </Form>
@@ -865,9 +855,6 @@ export default function LibraryIndex({
                                                         href={`/training-manager/library?folder=${folder.id}`}
                                                         itemLabel={`${folder.children_count} folders · ${folder.files_count} files`}
                                                         colorIndex={folder.id}
-                                                        assignees={
-                                                            folder.assigned_trainers
-                                                        }
                                                         onShare={() =>
                                                             setShareTarget({
                                                                 type: 'folder',
@@ -912,26 +899,6 @@ export default function LibraryIndex({
                                                                     </DropdownMenuItem>
                                                                     <DropdownMenuItem
                                                                         onSelect={() =>
-                                                                            setAssignTarget(
-                                                                                {
-                                                                                    type: 'folder',
-                                                                                    id: folder.id,
-                                                                                    name: folder.name,
-                                                                                    selected:
-                                                                                        folder.assigned_trainer_ids,
-                                                                                },
-                                                                            )
-                                                                        }
-                                                                    >
-                                                                        {folder
-                                                                            .assigned_trainers
-                                                                            .length >
-                                                                        0
-                                                                            ? 'Manage assignments'
-                                                                            : 'Assign trainers'}
-                                                                    </DropdownMenuItem>
-                                                                    <DropdownMenuItem
-                                                                        onSelect={() =>
                                                                             setRelocateTarget(
                                                                                 {
                                                                                     type: 'folder',
@@ -972,24 +939,9 @@ export default function LibraryIndex({
                                                             </DropdownMenu>
                                                         }
                                                     />
-                                                    <AssignmentList
-                                                        hideWhenEmpty
-                                                        trainers={
-                                                            folder.assigned_trainers
-                                                        }
-                                                        removingKey={
-                                                            removingTrainerKey
-                                                        }
-                                                        itemKeyPrefix={`folder-${folder.id}`}
-                                                        onRemove={(trainerId) =>
-                                                            removeTrainerAssignment(
-                                                                'folder',
-                                                                folder.id,
-                                                                trainerId,
-                                                                folder.assigned_trainers,
-                                                            )
-                                                        }
-                                                    />
+                                                    {access(
+                                                        folder.shared_batch_ids,
+                                                    )}
                                                 </div>
                                             ))}
                                         </div>
@@ -1074,25 +1026,9 @@ export default function LibraryIndex({
                                                         }
                                                     />
                                                     <div className="px-3 pb-2 sm:px-4">
-                                                        <AssignmentList
-                                                            trainers={
-                                                                file.assigned_trainers
-                                                            }
-                                                            removingKey={
-                                                                removingTrainerKey
-                                                            }
-                                                            itemKeyPrefix={`file-${file.id}`}
-                                                            onRemove={(
-                                                                trainerId,
-                                                            ) =>
-                                                                removeTrainerAssignment(
-                                                                    'file',
-                                                                    file.id,
-                                                                    trainerId,
-                                                                    file.assigned_trainers,
-                                                                )
-                                                            }
-                                                        />
+                                                        {access(
+                                                            file.shared_batch_ids,
+                                                        )}
                                                     </div>
                                                 </div>
                                             ))}
@@ -1104,14 +1040,6 @@ export default function LibraryIndex({
                     </div>
                 </div>
             </div>
-
-            {assignTarget && (
-                <AssignModal
-                    trainers={trainers}
-                    target={assignTarget}
-                    onClose={() => setAssignTarget(null)}
-                />
-            )}
 
             <ShareToBatchesModal
                 open={shareTarget !== null}
@@ -1183,154 +1111,6 @@ export default function LibraryIndex({
                 </DialogContent>
             </Dialog>
         </>
-    );
-}
-
-function AssignmentList({
-    trainers,
-    removingKey,
-    itemKeyPrefix,
-    onRemove,
-    hideWhenEmpty = false,
-}: {
-    trainers: AssignedTrainer[];
-    removingKey: string | null;
-    itemKeyPrefix: string;
-    onRemove: (trainerId: number) => void;
-    hideWhenEmpty?: boolean;
-}) {
-    if (trainers.length === 0 && hideWhenEmpty) {
-        return null;
-    }
-
-    if (trainers.length === 0) {
-        return <p className="text-xs text-muted-foreground">Not assigned</p>;
-    }
-
-    return (
-        <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs text-muted-foreground">Assigned to</span>
-            {trainers.map((trainer) => {
-                const chipKey = `${itemKeyPrefix}-${trainer.id}`;
-                const isRemoving = removingKey === chipKey;
-
-                return (
-                    <span
-                        key={trainer.id}
-                        className="inline-flex items-center gap-1 rounded-full border border-border bg-muted/50 py-0.5 pr-1 pl-2.5 text-xs"
-                    >
-                        <span>{trainer.name}</span>
-                        <button
-                            type="button"
-                            className="inline-flex size-5 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive disabled:opacity-50"
-                            aria-label={`Remove ${trainer.name}`}
-                            title="Remove assignment"
-                            disabled={removingKey !== null}
-                            onClick={() => onRemove(trainer.id)}
-                        >
-                            {isRemoving ? (
-                                <Spinner className="size-3" />
-                            ) : (
-                                <X className="size-3" />
-                            )}
-                        </button>
-                    </span>
-                );
-            })}
-        </div>
-    );
-}
-
-function AssignModal({
-    trainers,
-    target,
-    onClose,
-}: {
-    trainers: Trainer[];
-    target: {
-        type: 'folder' | 'file';
-        id: number;
-        name: string;
-        selected: number[];
-    };
-    onClose: () => void;
-}) {
-    const action =
-        target.type === 'folder'
-            ? `/training-manager/library/folders/${target.id}/assign`
-            : `/training-manager/library/files/${target.id}/assign`;
-    const hasAssignments = target.selected.length > 0;
-
-    return (
-        <Dialog open onOpenChange={(open) => !open && onClose()}>
-            <DialogContent>
-                <DialogHeader>
-                    <DialogTitle>
-                        {hasAssignments
-                            ? 'Manage assignments'
-                            : `Assign ${target.name}`}
-                    </DialogTitle>
-                    <DialogDescription>
-                        {hasAssignments
-                            ? `Update which trainers can access “${target.name}”. Uncheck all to remove every assignment.`
-                            : `Select trainers who should receive this ${target.type}.`}
-                    </DialogDescription>
-                </DialogHeader>
-                <Form
-                    action={action}
-                    method="post"
-                    className="flex flex-col gap-4"
-                    onSuccess={onClose}
-                >
-                    {({ processing }) => (
-                        <>
-                            <div className="max-h-64 space-y-2 overflow-y-auto">
-                                {trainers.length === 0 ? (
-                                    <p className="text-sm text-muted-foreground">
-                                        No trainers available.
-                                    </p>
-                                ) : (
-                                    trainers.map((trainer) => (
-                                        <label
-                                            key={trainer.id}
-                                            className="flex items-center gap-2 text-sm"
-                                        >
-                                            <input
-                                                type="checkbox"
-                                                name="trainer_ids[]"
-                                                value={trainer.id}
-                                                defaultChecked={target.selected.includes(
-                                                    trainer.id,
-                                                )}
-                                            />
-                                            <span>
-                                                {trainer.name}{' '}
-                                                <span className="text-muted-foreground">
-                                                    ({trainer.email})
-                                                </span>
-                                            </span>
-                                        </label>
-                                    ))
-                                )}
-                            </div>
-                            <DialogFooter className="gap-2">
-                                <Button
-                                    type="button"
-                                    variant="secondary"
-                                    onClick={onClose}
-                                >
-                                    Cancel
-                                </Button>
-                                <Button type="submit" disabled={processing}>
-                                    {processing && <Spinner />}
-                                    Save assignments
-                                </Button>
-                            </DialogFooter>
-                        </>
-                    )}
-                </Form>
-            </DialogContent>
-        </Dialog>
     );
 }
 

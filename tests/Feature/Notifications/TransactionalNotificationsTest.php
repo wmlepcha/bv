@@ -12,7 +12,6 @@ use App\Models\AssignmentSubmission;
 use App\Models\Batch;
 use App\Models\BatchEnrollment;
 use App\Models\EducationLevel;
-use App\Models\MaterialFolder;
 use App\Models\Payment;
 use App\Models\StudentProfile;
 use App\Models\User;
@@ -21,7 +20,6 @@ use App\Notifications\AssignmentGraded;
 use App\Notifications\Channels\WhatsAppChannel;
 use App\Notifications\EnrolledInBatch;
 use App\Notifications\InquirySubmitted;
-use App\Notifications\MaterialAssignedToTrainer;
 use App\Notifications\MaterialSharedWithBatch;
 use App\Notifications\RegistrationActivated;
 use App\Notifications\StudentRegistered;
@@ -309,24 +307,26 @@ class TransactionalNotificationsTest extends TestCase
         Notification::assertNothingSent();
     }
 
-    public function test_assigning_material_to_trainer_notifies_newly_assigned_trainers(): void
+    public function test_new_material_in_a_batch_folder_is_announced_once_an_hour(): void
     {
         Notification::fake();
 
         $manager = User::factory()->trainingManager()->create();
         $trainer = User::factory()->teacher()->create();
-        $folder = MaterialFolder::query()->create([
-            'name' => 'Trainer Pack',
-            'created_by' => $manager->id,
-        ]);
+        $batch = Batch::factory()->create(['teacher_id' => $trainer->id, 'is_active' => true]);
+        $library = app(MaterialLibraryService::class);
+        $assignments = app(MaterialAssignmentService::class);
+        $folder = $library->createFolder($manager, 'Trainer Pack');
 
-        app(MaterialAssignmentService::class)->assignFolder($manager, $folder, [$trainer->id]);
+        $assignments->shareFolderWithBatches($manager, $folder, [$batch->id]);
+        $assignments->announceNewContent($folder);
+        Notification::assertSentToTimes($trainer, MaterialSharedWithBatch::class, 1);
 
-        Notification::assertSentTo(
-            $trainer,
-            MaterialAssignedToTrainer::class,
-            fn (MaterialAssignedToTrainer $notification): bool => $notification->materialTitle === 'Trainer Pack',
-        );
+        $this->travel(61)->minutes();
+        $assignments->announceNewContent($library->createFolder($manager, 'Week 2', $folder->id));
+        $assignments->announceNewContent($folder);
+
+        Notification::assertSentToTimes($trainer, MaterialSharedWithBatch::class, 2);
     }
 
     public function test_inquiry_submission_notifies_ops_inbox(): void

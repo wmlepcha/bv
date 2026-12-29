@@ -281,6 +281,9 @@ class User extends Authenticatable implements FilamentUser, MustVerifyEmail, Pas
         return $this->hasOne(StudentProfile::class);
     }
 
+    /**
+     * @return HasMany<Batch, $this>
+     */
     public function teachingBatches(): HasMany
     {
         return $this->hasMany(Batch::class, 'teacher_id');

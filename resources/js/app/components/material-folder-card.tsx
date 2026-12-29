@@ -49,14 +49,11 @@ export function folderColor(colorIndex: number) {
     return palette[index];
 }
 
-type Assignee = { id: number; name: string };
-
 type MaterialFolderCardProps = {
     name: string;
     href: string;
     itemLabel: string;
     colorIndex: number;
-    assignees?: Assignee[];
     onShare?: () => void;
     menu?: ReactNode;
     /** Denser card for management views with many folders. */
@@ -64,26 +61,11 @@ type MaterialFolderCardProps = {
     className?: string;
 };
 
-function initials(name: string): string {
-    const parts = name.trim().split(/\s+/).filter(Boolean);
-
-    if (parts.length === 0) {
-        return '?';
-    }
-
-    if (parts.length === 1) {
-        return parts[0].slice(0, 2).toUpperCase();
-    }
-
-    return `${parts[0][0] ?? ''}${parts[parts.length - 1][0] ?? ''}`.toUpperCase();
-}
-
 export function MaterialFolderCard({
     name,
     href,
     itemLabel,
     colorIndex,
-    assignees = [],
     onShare,
     menu,
     compact = false,
@@ -139,30 +121,6 @@ export function MaterialFolderCard({
                         compact ? 'mt-2' : 'mt-3 sm:mt-6',
                     )}
                 >
-                    <div className="flex -space-x-1.5">
-                        {assignees.slice(0, 3).map((assignee) => (
-                            <span
-                                key={assignee.id}
-                                title={assignee.name}
-                                className={cn(
-                                    'flex items-center justify-center rounded-full border-2 border-white/70 bg-white/50 text-[10px] font-semibold backdrop-blur-sm',
-                                    compact ? 'size-5' : 'size-7',
-                                )}
-                            >
-                                {initials(assignee.name)}
-                            </span>
-                        ))}
-                        {assignees.length > 3 && (
-                            <span
-                                className={cn(
-                                    'flex items-center justify-center rounded-full border-2 border-white/70 bg-white/50 text-[10px] font-semibold backdrop-blur-sm',
-                                    compact ? 'size-5' : 'size-7',
-                                )}
-                            >
-                                +{assignees.length - 3}
-                            </span>
-                        )}
-                    </div>
                     <p
                         className={cn(
                             'font-medium',

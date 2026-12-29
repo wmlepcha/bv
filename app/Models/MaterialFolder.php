@@ -18,6 +18,9 @@ class MaterialFolder extends Model
         'created_by',
     ];
 
+    /**
+     * @return BelongsTo<MaterialFolder, $this>
+     */
     public function parent(): BelongsTo
     {
         return $this->belongsTo(self::class, 'parent_id');

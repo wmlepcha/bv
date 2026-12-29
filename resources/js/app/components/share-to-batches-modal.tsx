@@ -30,8 +30,6 @@ type ShareToBatchesModalProps = {
     target: ShareTarget | null;
     actionUrl: string | null;
     onClose: () => void;
-    /** When true, empty state speaks to faculty with no assigned batches. */
-    facultyOnly?: boolean;
 };
 
 export function ShareToBatchesModal({
@@ -40,7 +38,6 @@ export function ShareToBatchesModal({
     target,
     actionUrl,
     onClose,
-    facultyOnly = false,
 }: ShareToBatchesModalProps) {
     if (!target || !actionUrl) {
         return null;
@@ -57,25 +54,21 @@ export function ShareToBatchesModal({
         >
             <DialogContent className="sm:max-w-md">
                 <DialogHeader>
-                    <DialogTitle>Share with batches</DialogTitle>
+                    <DialogTitle>Choose batches</DialogTitle>
                     <DialogDescription>
-                        {facultyOnly
-                            ? `Share “${target.name}” with batches assigned to you. Only your batches are listed — students in those batches get access, not individual picks.`
-                            : `Share “${target.name}” with batches. Students in those batches will get access — you don’t pick individual students.`}
+                        The trainer and students of each ticked batch can open “
+                        {target.name}” and everything inside it.
                     </DialogDescription>
                 </DialogHeader>
 
                 {batches.length === 0 ? (
                     <div className="space-y-2 rounded-lg border border-dashed border-border bg-muted/30 p-4">
                         <p className="text-sm font-medium text-foreground">
-                            {facultyOnly
-                                ? 'No batches assigned to you yet'
-                                : 'No batches available'}
+                            No batches available
                         </p>
                         <p className="text-sm text-muted-foreground">
-                            {facultyOnly
-                                ? 'A training manager hasn’t assigned you to any batches yet. You can still browse, download, and prepare your PDFs and materials in the meantime — sharing will unlock once a batch is assigned to you.'
-                                : 'Create or activate a batch first, then share materials with it.'}
+                            Create or activate a batch first, then share
+                            materials with it.
                         </p>
                     </div>
                 ) : (
@@ -89,9 +82,7 @@ export function ShareToBatchesModal({
                         {({ processing, errors }) => (
                             <>
                                 <fieldset className="max-h-64 space-y-2 overflow-y-auto rounded-lg border border-border p-3">
-                                    <legend className="sr-only">
-                                        Your assigned batches
-                                    </legend>
+                                    <legend className="sr-only">Batches</legend>
                                     {batches.map((batch) => {
                                         const checked =
                                             target.selected.includes(batch.id);
@@ -132,7 +123,7 @@ export function ShareToBatchesModal({
                                     </DialogClose>
                                     <Button type="submit" disabled={processing}>
                                         {processing && <Spinner />}
-                                        Save sharing
+                                        Save
                                     </Button>
                                 </DialogFooter>
                             </>

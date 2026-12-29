@@ -1,16 +1,12 @@
 import { usePage } from '@inertiajs/react';
-import { useState } from 'react';
 import { MaterialFileCard } from '@app/components/material-file-card';
 import { MaterialFolderCard } from '@app/components/material-folder-card';
-import { ShareToBatchesModal } from '@app/components/share-to-batches-modal';
-import type { ShareBatchOption } from '@app/components/share-to-batches-modal';
 import { PrivateSeoHead } from '@shared/components/seo-head';
 
 type MaterialFolder = {
     id: number;
     name: string;
     type: string;
-    shared_batch_ids?: number[];
 };
 
 type MaterialFile = {
@@ -24,7 +20,6 @@ type MaterialFile = {
     folder_name: string | null;
     created_at: string | null;
     type: string;
-    shared_batch_ids?: number[];
 };
 
 type Props = {
@@ -32,31 +27,15 @@ type Props = {
         folders: MaterialFolder[];
         files: MaterialFile[];
     };
-    batches: ShareBatchOption[];
 };
 
-type ShareTarget = {
-    type: 'folder' | 'file';
-    id: number;
-    name: string;
-    selected: number[];
-};
-
-export default function TeacherMaterialsIndex({ materials, batches }: Props) {
+export default function TeacherMaterialsIndex({ materials }: Props) {
     const { flash } = usePage().props as {
         flash?: { success?: string; error?: string };
     };
-    const [shareTarget, setShareTarget] = useState<ShareTarget | null>(null);
 
     const isEmpty =
         materials.folders.length === 0 && materials.files.length === 0;
-
-    const shareActionUrl =
-        shareTarget === null
-            ? null
-            : shareTarget.type === 'folder'
-              ? `/teacher/materials/folders/${shareTarget.id}/share`
-              : `/teacher/materials/files/${shareTarget.id}/share`;
 
     return (
         <>
@@ -67,8 +46,8 @@ export default function TeacherMaterialsIndex({ materials, batches }: Props) {
                         My Materials
                     </h1>
                     <p className="mt-2 text-sm text-muted-foreground">
-                        Folders and files assigned to you by a training manager.
-                        Share them with your batches — not individual students.
+                        Materials for your batches. Anything the training
+                        manager adds appears here straight away.
                     </p>
                     {flash?.success && (
                         <p className="mt-2 text-sm text-emerald-700 dark:text-emerald-400">
@@ -79,7 +58,7 @@ export default function TeacherMaterialsIndex({ materials, batches }: Props) {
 
                 {isEmpty ? (
                     <div className="rounded-xl border border-dashed border-border p-10 text-center text-sm text-muted-foreground">
-                        No materials have been assigned to you yet.
+                        No materials for your batches yet.
                     </div>
                 ) : (
                     <div className="space-y-8">
@@ -97,16 +76,6 @@ export default function TeacherMaterialsIndex({ materials, batches }: Props) {
                                             itemLabel="Folder"
                                             compact
                                             colorIndex={folder.id}
-                                            onShare={() =>
-                                                setShareTarget({
-                                                    type: 'folder',
-                                                    id: folder.id,
-                                                    name: folder.name,
-                                                    selected:
-                                                        folder.shared_batch_ids ??
-                                                        [],
-                                                })
-                                            }
                                         />
                                     ))}
                                 </div>
@@ -118,10 +87,6 @@ export default function TeacherMaterialsIndex({ materials, batches }: Props) {
                                 <h2 className="px-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
                                     Files &amp; links
                                 </h2>
-                                <p className="px-1 text-xs text-muted-foreground">
-                                    Tap the play or open icon to preview. Use
-                                    the share icon to give your batches access.
-                                </p>
                                 <div className="rounded-2xl border border-border/60 bg-muted/20 p-2 sm:p-3">
                                     {materials.files.map((file) => (
                                         <MaterialFileCard
@@ -147,16 +112,6 @@ export default function TeacherMaterialsIndex({ materials, batches }: Props) {
                                                     ? `/teacher/materials/files/${file.id}/download`
                                                     : null
                                             }
-                                            onShare={() =>
-                                                setShareTarget({
-                                                    type: 'file',
-                                                    id: file.id,
-                                                    name: file.name,
-                                                    selected:
-                                                        file.shared_batch_ids ??
-                                                        [],
-                                                })
-                                            }
                                         />
                                     ))}
                                 </div>
@@ -165,15 +120,6 @@ export default function TeacherMaterialsIndex({ materials, batches }: Props) {
                     </div>
                 )}
             </div>
-
-            <ShareToBatchesModal
-                open={shareTarget !== null}
-                batches={batches}
-                target={shareTarget}
-                actionUrl={shareActionUrl}
-                onClose={() => setShareTarget(null)}
-                facultyOnly
-            />
         </>
     );
 }

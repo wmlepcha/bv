@@ -3,13 +3,11 @@
 namespace App\Http\Controllers\Teacher;
 
 use App\Http\Controllers\Controller;
-use App\Http\Requests\Materials\ShareMaterialWithBatchesRequest;
 use App\Models\MaterialFile;
 use App\Models\MaterialFolder;
 use App\Services\MaterialAssignmentService;
 use App\Services\YoutubePlaylistService;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
@@ -28,7 +26,6 @@ class MaterialController extends Controller
 
         return Inertia::render('app/teacher/materials/index', [
             'materials' => $materials,
-            'batches' => $this->assignments->shareableBatchesFor($request->user()),
         ]);
     }
 
@@ -45,7 +42,6 @@ class MaterialController extends Controller
             ->map(fn (MaterialFolder $child): array => [
                 'id' => $child->id,
                 'name' => $child->name,
-                'shared_batch_ids' => $this->assignments->sharedBatchIds($child),
                 'type' => 'folder',
             ]);
 
@@ -63,7 +59,6 @@ class MaterialController extends Controller
                     ? ($file->playlist_items ?? [])
                     : null,
                 'created_at' => $file->created_at?->toIso8601String(),
-                'shared_batch_ids' => $this->assignments->sharedBatchIds($file),
                 'type' => 'file',
             ]);
 
@@ -72,39 +67,11 @@ class MaterialController extends Controller
                 'id' => $folder->id,
                 'name' => $folder->name,
                 'parent_id' => $folder->parent_id,
-                'shared_batch_ids' => $this->assignments->sharedBatchIds($folder),
             ],
             'breadcrumbs' => $this->breadcrumbTrail($folder),
             'folders' => $folders,
             'files' => $files,
-            'batches' => $this->assignments->shareableBatchesFor($request->user()),
         ]);
-    }
-
-    public function shareFolder(
-        ShareMaterialWithBatchesRequest $request,
-        MaterialFolder $folder,
-    ): RedirectResponse {
-        $this->assignments->shareFolderWithBatches(
-            $request->user(),
-            $folder,
-            $request->validated('batch_ids', []),
-        );
-
-        return back()->with('success', 'Folder shared with selected batches.');
-    }
-
-    public function shareFile(
-        ShareMaterialWithBatchesRequest $request,
-        MaterialFile $file,
-    ): RedirectResponse {
-        $this->assignments->shareFileWithBatches(
-            $request->user(),
-            $file,
-            $request->validated('batch_ids', []),
-        );
-
-        return back()->with('success', 'File shared with selected batches.');
     }
 
     public function download(Request $request, MaterialFile $file): StreamedResponse

@@ -268,8 +268,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
         Route::get('/materials', [TeacherMaterialController::class, 'index'])->name('materials.index');
         Route::get('/materials/folders/{folder}', [TeacherMaterialController::class, 'showFolder'])->name('materials.folders.show');
-        Route::post('/materials/folders/{folder}/share', [TeacherMaterialController::class, 'shareFolder'])->name('materials.folders.share');
-        Route::post('/materials/files/{file}/share', [TeacherMaterialController::class, 'shareFile'])->name('materials.files.share');
         Route::get('/materials/files/{file}/download', [TeacherMaterialController::class, 'download'])->name('materials.files.download');
         Route::get('/materials/files/{file}/playlist-items', [TeacherMaterialController::class, 'playlistItems'])->name('materials.files.playlist-items');
 
@@ -409,8 +407,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('/library/files/{file}/move', [TrainingManagerLibraryController::class, 'moveFile'])->name('library.files.move');
         Route::post('/library/files/{file}/copy', [TrainingManagerLibraryController::class, 'copyFile'])->name('library.files.copy');
         Route::delete('/library/files/{file}', [TrainingManagerLibraryController::class, 'destroyFile'])->name('library.files.destroy');
-        Route::post('/library/folders/{folder}/assign', [TrainingManagerLibraryController::class, 'assignFolder'])->name('library.folders.assign');
-        Route::post('/library/files/{file}/assign', [TrainingManagerLibraryController::class, 'assignFile'])->name('library.files.assign');
         Route::post('/library/folders/{folder}/share', [TrainingManagerLibraryController::class, 'shareFolder'])->name('library.folders.share');
         Route::post('/library/files/{file}/share', [TrainingManagerLibraryController::class, 'shareFile'])->name('library.files.share');
         Route::get('/library/files/{file}/download', [TrainingManagerLibraryController::class, 'download'])->name('library.files.download');

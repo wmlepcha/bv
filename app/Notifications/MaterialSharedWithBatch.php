@@ -2,6 +2,7 @@
 
 namespace App\Notifications;
 
+use App\Models\User;
 use App\Notifications\Concerns\BuildsWhatsAppBodyFromArray;
 use App\Support\StudentNotificationChannels;
 use Illuminate\Bus\Queueable;
@@ -18,6 +19,7 @@ class MaterialSharedWithBatch extends Notification implements ShouldQueue
         public readonly string $materialTitle,
         public readonly string $batchName,
         public readonly string $materialType = 'material',
+        public readonly bool $added = false,
     ) {}
 
     /**
@@ -33,8 +35,8 @@ class MaterialSharedWithBatch extends Notification implements ShouldQueue
         return (new MailMessage)
             ->subject('New training material available')
             ->greeting('Hello'.(filled($notifiable->name ?? null) ? ', '.$notifiable->name : '').'!')
-            ->line('New '.$this->materialType.' “'.$this->materialTitle.'” was shared with your batch ('.$this->batchName.').')
-            ->action('Open materials', url('/student/study-bank'))
+            ->line($this->summary())
+            ->action('Open materials', url($this->path($notifiable)))
             ->line('Sign in to view or download it in the app.');
     }
 
@@ -45,10 +47,22 @@ class MaterialSharedWithBatch extends Notification implements ShouldQueue
     {
         return [
             'title' => 'New material available',
-            'body' => '“'.$this->materialTitle.'” was shared with '.$this->batchName.'.',
-            'url' => '/student/study-bank',
+            'body' => $this->summary(),
+            'url' => $this->path($notifiable),
             'material_title' => $this->materialTitle,
             'batch_name' => $this->batchName,
         ];
+    }
+
+    private function summary(): string
+    {
+        return $this->added
+            ? 'New material was added to “'.$this->materialTitle.'” for your batch ('.$this->batchName.').'
+            : 'New '.$this->materialType.' “'.$this->materialTitle.'” was shared with your batch ('.$this->batchName.').';
+    }
+
+    private function path(object $notifiable): string
+    {
+        return $notifiable instanceof User && $notifiable->isTeacher() ? '/teacher/materials' : '/student/study-bank';
     }
 }

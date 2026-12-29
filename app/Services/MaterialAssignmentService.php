@@ -2,38 +2,20 @@
 
 namespace App\Services;
 
-use App\Enums\UserRole;
 use App\Models\Batch;
 use App\Models\BatchEnrollment;
-use App\Models\MaterialAssignment;
 use App\Models\MaterialBatchAssignment;
 use App\Models\MaterialFile;
 use App\Models\MaterialFolder;
 use App\Models\User;
-use App\Notifications\MaterialAssignedToTrainer;
 use App\Notifications\MaterialSharedWithBatch;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
 
 class MaterialAssignmentService
 {
-    /**
-     * @param  list<int>  $trainerIds
-     */
-    public function assignFolder(User $actor, MaterialFolder $folder, array $trainerIds): void
-    {
-        $this->syncAssignments($actor, $folder, $trainerIds);
-    }
-
-    /**
-     * @param  list<int>  $trainerIds
-     */
-    public function assignFile(User $actor, MaterialFile $file, array $trainerIds): void
-    {
-        $this->syncAssignments($actor, $file, $trainerIds);
-    }
-
     /**
      * Share a folder with batches (students in those batches), not individual students.
      *
@@ -41,7 +23,7 @@ class MaterialAssignmentService
      */
     public function shareFolderWithBatches(User $actor, MaterialFolder $folder, array $batchIds): void
     {
-        $this->assertCanShare($actor, $folder);
+        $this->assertCanShare($actor);
         $this->syncBatchAssignments($actor, $folder, $batchIds);
     }
 
@@ -52,30 +34,17 @@ class MaterialAssignmentService
      */
     public function shareFileWithBatches(User $actor, MaterialFile $file, array $batchIds): void
     {
-        $this->assertCanShare($actor, $file);
+        $this->assertCanShare($actor);
         $this->syncBatchAssignments($actor, $file, $batchIds);
     }
 
     /**
-     * Batches the actor may share materials with.
-     * Teachers only see batches where they are the assigned faculty.
+     * Batches the training manager may give materials to.
      *
      * @return list<array{id: int, name: string}>
      */
     public function shareableBatchesFor(User $actor): array
     {
-        if ($actor->isTeacher()) {
-            return $actor->teachingBatches()
-                ->where('is_active', true)
-                ->orderBy('name')
-                ->get(['id', 'name'])
-                ->map(fn (Batch $batch): array => [
-                    'id' => $batch->id,
-                    'name' => $batch->name,
-                ])
-                ->all();
-        }
-
         if ($actor->isTrainingManager()) {
             return Batch::query()
                 ->where('is_active', true)
@@ -106,90 +75,40 @@ class MaterialAssignmentService
 
     public function trainerCanAccessFile(User $trainer, MaterialFile $file): bool
     {
-        if (! $trainer->isTeacher()) {
-            return false;
-        }
-
-        if ($this->hasDirectAssignment($file, $trainer->id)) {
-            return true;
-        }
-
-        $folder = $file->folder()->with('parent')->first();
-
-        while ($folder !== null) {
-            if ($this->hasDirectAssignment($folder, $trainer->id)) {
-                return true;
-            }
-
-            $folder = $folder->parent;
-        }
-
-        return false;
+        return $trainer->isTeacher() && $this->fileReaches($file, $this->batchIdsFor($trainer));
     }
 
     public function trainerCanAccessFolder(User $trainer, MaterialFolder $folder): bool
     {
-        if (! $trainer->isTeacher()) {
-            return false;
-        }
-
-        $current = $folder->loadMissing('parent');
-
-        while ($current !== null) {
-            if ($this->hasDirectAssignment($current, $trainer->id)) {
-                return true;
-            }
-
-            $current = $current->parent;
-        }
-
-        return false;
+        return $trainer->isTeacher() && $this->folderReaches($folder, $this->batchIdsFor($trainer));
     }
 
     public function studentCanAccessFolder(User $student, MaterialFolder $folder): bool
     {
-        $batchId = $this->studentBatchId($student);
-
-        if ($batchId === null) {
-            return false;
-        }
-
-        $current = $folder->loadMissing('parent');
-
-        while ($current !== null) {
-            if ($this->hasDirectBatchAssignment($current, $batchId)) {
-                return true;
-            }
-
-            $current = $current->parent;
-        }
-
-        return false;
+        return $student->isStudent() && $this->folderReaches($folder, $this->batchIdsFor($student));
     }
 
     public function studentCanAccessFile(User $student, MaterialFile $file): bool
     {
-        $batchId = $this->studentBatchId($student);
+        return $student->isStudent() && $this->fileReaches($file, $this->batchIdsFor($student));
+    }
 
-        if ($batchId === null) {
-            return false;
-        }
+    /**
+     * Tell the batches that can see a folder that something new is in it, at most once an hour per shared folder.
+     */
+    public function announceNewContent(MaterialFolder $folder): void
+    {
+        $current = $folder;
 
-        if ($this->hasDirectBatchAssignment($file, $batchId)) {
-            return true;
-        }
-
-        $folder = $file->folder()->with('parent')->first();
-
-        while ($folder !== null) {
-            if ($this->hasDirectBatchAssignment($folder, $batchId)) {
-                return true;
+        while ($current !== null) {
+            foreach ($this->sharedBatchIds($current) as $batchId) {
+                if (Cache::add($this->noticeKey($batchId, $current), true, now()->addHour())) {
+                    $this->notifyBatches($current, [$batchId], added: true);
+                }
             }
 
-            $folder = $folder->parent;
+            $current = $current->parent;
         }
-
-        return false;
     }
 
     /**
@@ -197,9 +116,9 @@ class MaterialAssignmentService
      */
     public function materialsForStudent(User $student): array
     {
-        $batchId = $this->studentBatchId($student);
+        $batchIds = $this->batchIdsFor($student);
 
-        if ($batchId === null) {
+        if ($batchIds === []) {
             return [
                 'enrolled' => false,
                 'folders' => [],
@@ -207,51 +126,11 @@ class MaterialAssignmentService
             ];
         }
 
-        $folderAssignments = MaterialBatchAssignment::query()
-            ->where('batch_id', $batchId)
-            ->where('assignable_type', MaterialFolder::class)
-            ->with('assignable')
-            ->get();
-
-        $fileAssignments = MaterialBatchAssignment::query()
-            ->where('batch_id', $batchId)
-            ->where('assignable_type', MaterialFile::class)
-            ->with(['assignable.folder'])
-            ->get();
-
-        /** @var Collection<int, MaterialFolder> $assignedFolders */
-        $assignedFolders = $folderAssignments
-            ->map(fn (MaterialBatchAssignment $assignment) => $assignment->assignable)
-            ->filter()
-            ->unique('id')
-            ->values();
-
-        $assignedFolderIds = $assignedFolders->pluck('id')->all();
-
-        $files = $fileAssignments
-            ->map(fn (MaterialBatchAssignment $assignment) => $assignment->assignable)
-            ->filter(function (?MaterialFile $file) use ($assignedFolderIds): bool {
-                if ($file === null) {
-                    return false;
-                }
-
-                $folder = $file->folder;
-
-                while ($folder !== null) {
-                    if (in_array($folder->id, $assignedFolderIds, true)) {
-                        return false;
-                    }
-                    $folder = $folder->parent;
-                }
-
-                return true;
-            })
-            ->unique('id')
-            ->values();
+        [$folders, $files] = $this->sharedWith($batchIds);
 
         return [
             'enrolled' => true,
-            'folders' => $assignedFolders->map(fn (MaterialFolder $folder): array => [
+            'folders' => $folders->map(fn (MaterialFolder $folder): array => [
                 'id' => $folder->id,
                 'name' => $folder->name,
                 'type' => 'folder',
@@ -265,54 +144,12 @@ class MaterialAssignmentService
      */
     public function materialsForTrainer(User $trainer): array
     {
-        $folderAssignments = MaterialAssignment::query()
-            ->where('trainer_id', $trainer->id)
-            ->where('assignable_type', MaterialFolder::class)
-            ->with('assignable')
-            ->get();
-
-        $fileAssignments = MaterialAssignment::query()
-            ->where('trainer_id', $trainer->id)
-            ->where('assignable_type', MaterialFile::class)
-            ->with(['assignable.folder'])
-            ->get();
-
-        /** @var Collection<int, MaterialFolder> $assignedFolders */
-        $assignedFolders = $folderAssignments
-            ->map(fn (MaterialAssignment $assignment) => $assignment->assignable)
-            ->filter()
-            ->unique('id')
-            ->values();
-
-        $assignedFolderIds = $assignedFolders->pluck('id')->all();
-
-        $files = $fileAssignments
-            ->map(fn (MaterialAssignment $assignment) => $assignment->assignable)
-            ->filter(function (?MaterialFile $file) use ($assignedFolderIds): bool {
-                if ($file === null) {
-                    return false;
-                }
-
-                // Hide files already covered by an assigned ancestor folder.
-                $folder = $file->folder;
-
-                while ($folder !== null) {
-                    if (in_array($folder->id, $assignedFolderIds, true)) {
-                        return false;
-                    }
-                    $folder = $folder->parent;
-                }
-
-                return true;
-            })
-            ->unique('id')
-            ->values();
+        [$folders, $files] = $this->sharedWith($this->batchIdsFor($trainer));
 
         return [
-            'folders' => $assignedFolders->map(fn (MaterialFolder $folder): array => [
+            'folders' => $folders->map(fn (MaterialFolder $folder): array => [
                 'id' => $folder->id,
                 'name' => $folder->name,
-                'shared_batch_ids' => $this->sharedBatchIds($folder),
                 'type' => 'folder',
             ])->all(),
             'files' => $files->map(fn (MaterialFile $file): array => [
@@ -327,29 +164,55 @@ class MaterialAssignmentService
                     : null,
                 'folder_name' => $file->folder?->name,
                 'created_at' => $file->created_at?->toIso8601String(),
-                'shared_batch_ids' => $this->sharedBatchIds($file),
                 'type' => 'file',
             ])->all(),
         ];
     }
 
-    private function assertCanShare(User $actor, MaterialFolder|MaterialFile $assignable): void
+    /**
+     * Folders and loose files shared with any of these batches.
+     *
+     * @param  list<int>  $batchIds
+     * @return array{0: Collection<int, MaterialFolder>, 1: Collection<int, MaterialFile>}
+     */
+    private function sharedWith(array $batchIds): array
     {
-        if ($actor->isTrainingManager()) {
-            return;
-        }
+        $assigned = MaterialBatchAssignment::query()
+            ->whereIn('batch_id', $batchIds)
+            ->with('assignable')
+            ->get()
+            ->map(fn (MaterialBatchAssignment $assignment) => $assignment->assignable)
+            ->filter();
 
-        if ($actor->isTeacher()) {
-            $allowed = $assignable instanceof MaterialFolder
-                ? $this->trainerCanAccessFolder($actor, $assignable)
-                : $this->trainerCanAccessFile($actor, $assignable);
+        /** @var Collection<int, MaterialFolder> $folders */
+        $folders = $assigned->filter(fn ($item): bool => $item instanceof MaterialFolder)->unique('id')->values();
+        $folderIds = $folders->pluck('id')->all();
 
-            if ($allowed) {
-                return;
-            }
-        }
+        /** @var Collection<int, MaterialFile> $files */
+        $files = $assigned
+            ->filter(function ($item) use ($folderIds): bool {
+                if (! $item instanceof MaterialFile) {
+                    return false;
+                }
 
-        abort(403);
+                // Hide files already covered by a shared ancestor folder.
+                for ($folder = $item->folder; $folder !== null; $folder = $folder->parent) {
+                    if (in_array($folder->id, $folderIds, true)) {
+                        return false;
+                    }
+                }
+
+                return true;
+            })
+            ->unique('id')
+            ->values();
+
+        return [$folders, $files];
+    }
+
+    private function assertCanShare(User $actor): void
+    {
+        abort_unless($actor->isTrainingManager(), 403);
     }
 
     /**
@@ -359,23 +222,11 @@ class MaterialAssignmentService
     {
         $batchIds = array_values(array_unique(array_map('intval', $batchIds)));
 
-        $allowedQuery = Batch::query()->whereIn('id', $batchIds);
-
-        if ($actor->isTeacher()) {
-            $allowedQuery->where('teacher_id', $actor->id)->where('is_active', true);
-        } elseif (! $actor->isTrainingManager()) {
-            throw ValidationException::withMessages([
-                'batch_ids' => 'You cannot share materials to batches.',
-            ]);
-        } else {
-            $allowedQuery->where('is_active', true);
-        }
-
-        $validCount = $allowedQuery->count();
+        $validCount = Batch::query()->whereIn('id', $batchIds)->where('is_active', true)->count();
 
         if ($validCount !== count($batchIds)) {
             throw ValidationException::withMessages([
-                'batch_ids' => 'One or more selected batches are invalid or not assigned to you.',
+                'batch_ids' => 'One or more selected batches are invalid.',
             ]);
         }
 
@@ -407,115 +258,40 @@ class MaterialAssignmentService
         }
 
         if ($toAdd !== []) {
-            $this->notifyStudentsOfSharedMaterial($assignable, array_values($toAdd));
+            foreach ($toAdd as $batchId) {
+                Cache::put($this->noticeKey($batchId, $assignable), true, now()->addHour());
+            }
+
+            $this->notifyBatches($assignable, array_values($toAdd));
         }
     }
 
     /**
-     * @param  list<int>  $trainerIds
-     */
-    private function syncAssignments(User $actor, MaterialFolder|MaterialFile $assignable, array $trainerIds): void
-    {
-        $trainerIds = array_values(array_unique(array_map('intval', $trainerIds)));
-
-        $validCount = User::query()
-            ->where('role', UserRole::Teacher)
-            ->whereIn('id', $trainerIds)
-            ->count();
-
-        if ($validCount !== count($trainerIds)) {
-            throw ValidationException::withMessages([
-                'trainer_ids' => 'One or more selected trainers are invalid.',
-            ]);
-        }
-
-        $existing = MaterialAssignment::query()
-            ->where('assignable_type', $assignable::class)
-            ->where('assignable_id', $assignable->id)
-            ->pluck('trainer_id')
-            ->all();
-
-        $toAdd = array_diff($trainerIds, $existing);
-        $toRemove = array_diff($existing, $trainerIds);
-
-        if ($toRemove !== []) {
-            MaterialAssignment::query()
-                ->where('assignable_type', $assignable::class)
-                ->where('assignable_id', $assignable->id)
-                ->whereIn('trainer_id', $toRemove)
-                ->delete();
-        }
-
-        foreach ($toAdd as $trainerId) {
-            MaterialAssignment::query()->create([
-                'assignable_type' => $assignable::class,
-                'assignable_id' => $assignable->id,
-                'trainer_id' => $trainerId,
-                'assigned_by' => $actor->id,
-            ]);
-        }
-
-        if ($toAdd !== []) {
-            $this->notifyTrainersOfAssignedMaterial($assignable, array_values($toAdd));
-        }
-    }
-
-    /**
+     * Notify the students and trainer of each batch.
+     *
      * @param  list<int>  $batchIds
      */
-    private function notifyStudentsOfSharedMaterial(MaterialFolder|MaterialFile $assignable, array $batchIds): void
+    private function notifyBatches(MaterialFolder|MaterialFile $assignable, array $batchIds, bool $added = false): void
     {
         $title = $this->materialTitle($assignable);
         $type = $assignable instanceof MaterialFolder ? 'folder' : 'item';
 
-        $batches = Batch::query()
-            ->whereIn('id', $batchIds)
-            ->get()
-            ->keyBy('id');
-
-        foreach ($batchIds as $batchId) {
-            $batch = $batches->get($batchId);
-
-            if ($batch === null) {
-                continue;
-            }
-
-            $studentIds = BatchEnrollment::query()
-                ->where('batch_id', $batchId)
+        foreach (Batch::query()->whereIn('id', $batchIds)->get() as $batch) {
+            $userIds = BatchEnrollment::query()
+                ->where('batch_id', $batch->id)
                 ->pluck('student_id')
-                ->all();
-
-            if ($studentIds === []) {
-                continue;
-            }
-
-            $students = User::query()->whereIn('id', $studentIds)->get();
+                ->push($batch->teacher_id);
 
             Notification::send(
-                $students,
-                new MaterialSharedWithBatch($title, $batch->name, $type),
+                User::query()->whereIn('id', $userIds)->get(),
+                new MaterialSharedWithBatch($title, $batch->name, $type, $added),
             );
         }
     }
 
-    /**
-     * @param  list<int>  $trainerIds
-     */
-    private function notifyTrainersOfAssignedMaterial(MaterialFolder|MaterialFile $assignable, array $trainerIds): void
+    private function noticeKey(int $batchId, MaterialFolder|MaterialFile $assignable): string
     {
-        $trainers = User::query()->whereIn('id', $trainerIds)->get();
-
-        if ($trainers->isEmpty()) {
-            return;
-        }
-
-        $title = $this->materialTitle($assignable);
-        $type = $assignable instanceof MaterialFolder ? 'folder' : 'item';
-
-        Notification::send(
-            $trainers,
-            new MaterialAssignedToTrainer($title, $type),
-        );
+        return 'material-notice:'.$batchId.':'.$assignable->getMorphClass().':'.$assignable->id;
     }
 
     private function materialTitle(MaterialFolder|MaterialFile $assignable): string
@@ -527,31 +303,57 @@ class MaterialAssignmentService
         return $assignable->display_name ?: $assignable->original_name ?: 'Untitled';
     }
 
-    private function hasDirectAssignment(MaterialFolder|MaterialFile $assignable, int $trainerId): bool
+    /**
+     * @param  list<int>  $batchIds
+     */
+    private function fileReaches(MaterialFile $file, array $batchIds): bool
     {
-        return MaterialAssignment::query()
-            ->where('assignable_type', $assignable::class)
-            ->where('assignable_id', $assignable->id)
-            ->where('trainer_id', $trainerId)
-            ->exists();
+        return $this->isSharedDirectly($file, $batchIds)
+            || ($file->folder !== null && $this->folderReaches($file->folder, $batchIds));
     }
 
-    private function hasDirectBatchAssignment(MaterialFolder|MaterialFile $assignable, int $batchId): bool
+    /**
+     * Whether the folder, or any folder above it, is shared with one of the batches.
+     *
+     * @param  list<int>  $batchIds
+     */
+    private function folderReaches(MaterialFolder $folder, array $batchIds): bool
+    {
+        for ($current = $folder; $current !== null; $current = $current->parent) {
+            if ($this->isSharedDirectly($current, $batchIds)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param  list<int>  $batchIds
+     */
+    private function isSharedDirectly(MaterialFolder|MaterialFile $assignable, array $batchIds): bool
     {
         return MaterialBatchAssignment::query()
             ->where('assignable_type', $assignable::class)
             ->where('assignable_id', $assignable->id)
-            ->where('batch_id', $batchId)
+            ->whereIn('batch_id', $batchIds)
             ->exists();
     }
 
-    private function studentBatchId(User $student): ?int
+    /**
+     * A student sees their own batch; a trainer sees every batch they teach.
+     *
+     * @return list<int>
+     */
+    private function batchIdsFor(User $user): array
     {
-        if (! $student->isStudent()) {
-            return null;
+        if ($user->isTeacher()) {
+            return array_values($user->teachingBatches()->pluck('id')->map(fn ($id): int => (int) $id)->all());
         }
 
-        return $student->batchEnrollment?->batch_id;
+        $batchId = $user->isStudent() ? $user->batchEnrollment?->batch_id : null;
+
+        return $batchId === null ? [] : [(int) $batchId];
     }
 
     /**

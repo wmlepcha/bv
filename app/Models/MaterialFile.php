@@ -45,6 +45,9 @@ class MaterialFile extends Model
         ];
     }
 
+    /**
+     * @return BelongsTo<MaterialFolder, $this>
+     */
     public function folder(): BelongsTo
     {
         return $this->belongsTo(MaterialFolder::class, 'folder_id');

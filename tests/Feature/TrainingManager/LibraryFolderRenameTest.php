@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\TrainingManager;
 
+use App\Models\Batch;
 use App\Models\MaterialFolder;
 use App\Models\User;
 use App\Services\MaterialAssignmentService;
@@ -97,7 +98,8 @@ class LibraryFolderRenameTest extends TestCase
     {
         $trainer = User::factory()->teacher()->create();
         $folder = $this->library->createFolder($this->manager, 'A1');
-        app(MaterialAssignmentService::class)->assignFolder($this->manager, $folder, [$trainer->id]);
+        $batch = Batch::factory()->create(['teacher_id' => $trainer->id, 'is_active' => true]);
+        app(MaterialAssignmentService::class)->shareFolderWithBatches($this->manager, $folder, [$batch->id]);
 
         $this->rename($folder, 'A1 Renamed');
 

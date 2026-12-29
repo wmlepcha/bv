@@ -3,7 +3,7 @@
 namespace Database\Seeders;
 
 use App\Models\Batch;
-use App\Models\MaterialAssignment;
+use App\Models\MaterialBatchAssignment;
 use App\Models\MaterialFile;
 use App\Models\MaterialFolder;
 use App\Models\User;
@@ -11,7 +11,7 @@ use Illuminate\Database\Seeder;
 
 /**
  * A small material library (folders, a subfolder, YouTube videos and links) created by the demo training
- * manager and assigned to the demo batch's trainer, so "My Materials" has something to show.
+ * manager and shared with the demo batch, so "My Materials" has something to show.
  * Links and videos only, so no files need to exist on disk. Safe to run twice.
  *
  * Run: php artisan db:seed --class=MaterialDemoSeeder
@@ -68,10 +68,10 @@ class MaterialDemoSeeder extends Seeder
         foreach (self::LIBRARY as $name => $contents) {
             $folder = $this->folder($manager, $name, null, $contents);
 
-            MaterialAssignment::query()->firstOrCreate([
+            MaterialBatchAssignment::query()->firstOrCreate([
                 'assignable_type' => $folder->getMorphClass(),
                 'assignable_id' => $folder->id,
-                'trainer_id' => $batch->teacher_id,
+                'batch_id' => $batch->id,
             ], ['assigned_by' => $manager->id]);
         }
     }

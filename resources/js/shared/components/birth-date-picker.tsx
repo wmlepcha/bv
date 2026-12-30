@@ -207,10 +207,10 @@ export function BirthDatePicker({
                 return true;
             }
 
-            // Month/year SelectContent is portaled to <body>; treat it as inside the picker.
+            // Month/year lists are portaled to <body> (popover, or drawer on phones); treat them as inside.
             return Boolean(
                 target.closest(
-                    '[data-slot="select-content"], [data-radix-select-viewport], [data-radix-popper-content-wrapper]',
+                    '[data-slot="select-content"], [data-slot="drawer-content"], [data-slot="drawer-overlay"], [data-radix-select-viewport], [data-radix-popper-content-wrapper]',
                 ),
             );
         };
@@ -258,8 +258,6 @@ export function BirthDatePicker({
                 {open && (
                     <div
                         className="absolute top-full left-0 z-50 mt-2 w-[min(100vw-2rem,22rem)] rounded-xl border border-border bg-popover p-3 shadow-lg"
-                        onMouseDown={(event) => event.stopPropagation()}
-                        onTouchStart={(event) => event.stopPropagation()}
                     >
                         <BirthDateCalendarPanel
                             value={value}
